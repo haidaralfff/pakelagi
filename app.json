@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "PakeLagi",
+    "slug": "pakelagi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/brand-logo.png",
+    "scheme": "pakelagi",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "PakeLagi membutuhkan akses kamera untuk memotret kondisi fisik barang preloved secara langsung."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF7F2",
+        "foregroundImage": "./assets/images/brand-logo.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF7F2",
+          "image": "./assets/images/brand-logo.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "PakeLagi membutuhkan akses kamera untuk memotret kondisi fisik barang preloved secara langsung.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-image"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

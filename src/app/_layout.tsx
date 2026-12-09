@@ -1,0 +1,133 @@
+// Layout akar Expo Router untuk aplikasi PakeLagi.
+// Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login dan role (penjual/pembeli).
+
+import { Image } from 'expo-image';
+import {
+  Stack,
+  useRootNavigationState,
+  useRouter,
+  useSegments,
+} from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { CartProvider } from '@/context/CartContext';
+import { colors, spacing, typography } from '@/theme/tokens';
+
+// Muat logo brand untuk tampilan pemuatan sesi awal agar transisi terasa mulus
+const brandLogoSource = require('../../assets/images/brand-logo.png');
+
+// Komponen penjaga rute (navigation guard) yang mengarahkan pengguna otomatis sesuai status auth & role
+function RootNavigator() {
+  const { loading, isAuthenticated, role } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
+
+  const isNavigationReady = Boolean(rootNavigationState?.key);
+  const rootSegment = segments[0];
+
+  useEffect(() => {
+    // Tunggu sampai router siap dan status autentikasi serta profil selesai dibaca
+    if (!isNavigationReady || loading) {
+      return;
+    }
+
+    const inAuthGroup = rootSegment === '(auth)';
+    const inPenjualGroup = rootSegment === '(penjual)';
+    const inPembeliGroup = rootSegment === '(pembeli)';
+
+    // Pengguna belum login: selalu arahkan ke alur autentikasi
+    if (!isAuthenticated) {
+      if (!inAuthGroup) {
+        router.replace('/(auth)/login');
+      }
+      return;
+    }
+
+    // Pengguna sudah login sebagai penjual: arahkan ke grup tab Penjual
+    if (role === 'penjual') {
+      if (!inPenjualGroup) {
+        router.replace('/(penjual)/katalog');
+      }
+      return;
+    }
+
+    // Pengguna sudah login sebagai pembeli: arahkan ke grup tab Pembeli
+    if (!inPembeliGroup) {
+      router.replace('/(pembeli)/katalog');
+    }
+  }, [isNavigationReady, loading, isAuthenticated, role, rootSegment, router]);
+
+  return (
+    <View style={styles.root}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bgBase },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(penjual)" />
+        <Stack.Screen name="(pembeli)" />
+      </Stack>
+
+      {/* Lapisan pemuatan saat membaca sesi & profil awal agar tidak terjadi kedipan layar salah */}
+      {loading ? (
+        <View
+          style={[StyleSheet.absoluteFill, styles.loadingOverlay]}
+          accessibilityRole="progressbar"
+        >
+          <Image
+            source={brandLogoSource}
+            style={styles.logo}
+            contentFit="contain"
+            accessibilityLabel="Logo PakeLagi"
+          />
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.loadingText}>Memuat akun PakeLagi...</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        {/* Sediakan state keranjang belanja terpusat bagi seluruh halaman sisi Pembeli */}
+        <CartProvider>
+          {/* Gunakan ikon status bar gelap agar kontras jelas di atas latar krem hangat */}
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </CartProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bgBase,
+  },
+  loadingOverlay: {
+    backgroundColor: colors.bgBase,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  logo: {
+    width: 84,
+    height: 84,
+  },
+  loadingText: {
+    ...typography.body,
+    color: colors.textSecondary,
+  },
+});

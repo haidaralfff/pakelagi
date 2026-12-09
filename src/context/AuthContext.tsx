@@ -1,0 +1,443 @@
+// Context autentikasi PakeLagi yang terhubung ke Supabase Auth dan tabel public.profiles.
+// Mengelola sesi login, profil 2 role (penjual/pembeli), status loading, serta aksi masuk, daftar, dan keluar.
+
+import type { Session, User } from '@supabase/supabase-js';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+
+// Peran pengguna resmi sesuai constraint tabel public.profiles di supabase/schema.sql
+export type UserRole = 'penjual' | 'pembeli';
+
+// Struktur baris profil pengguna pada tabel public.profiles
+export interface UserProfile {
+  id: string;
+  nama: string;
+  email: string;
+  role: UserRole;
+  no_hp: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+// Parameter pendaftaran akun baru untuk dikirim ke Supabase Auth
+export interface SignUpParams {
+  nama: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  noHp?: string;
+}
+
+// Hasil standar aksi autentikasi agar layar bisa menampilkan pesan yang jelas
+export interface AuthActionResult {
+  error: string | null;
+  needsEmailVerification?: boolean;
+}
+
+// Nilai yang tersedia melalui hook useAuth()
+export interface AuthContextValue {
+  // Sesi Supabase Auth yang sedang aktif (null jika belum masuk)
+  session: Session | null;
+  // Objek user dari sesi aktif
+  user: User | null;
+  // Data profil dari tabel public.profiles
+  profile: UserProfile | null;
+  // Peran efektif pengguna (penjual atau pembeli)
+  role: UserRole | null;
+  // True selama sesi awal atau profil pengguna sedang dimuat
+  loading: boolean;
+  // Penanda singkat apakah pengguna sudah login
+  isAuthenticated: boolean;
+  // Masuk menggunakan email dan kata sandi
+  signIn: (email: string, password: string) => Promise<AuthActionResult>;
+  // Daftar akun baru beserta metadata role ke Supabase Auth
+  signUp: (params: SignUpParams) => Promise<AuthActionResult>;
+  // Keluar dari sesi akun saat ini
+  signOut: () => Promise<AuthActionResult>;
+  // Muat ulang data profil dari tabel public.profiles
+  refreshProfile: () => Promise<UserProfile | null>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+// Memastikan nilai role yang dibaca selalu salah satu dari 'penjual' atau 'pembeli'
+function normalizeRole(value: unknown): UserRole | null {
+  if (value === 'penjual' || value === 'pembeli') {
+    return value;
+  }
+  return null;
+}
+
+// Menyusun profil cadangan dari metadata auth.users jika baris public.profiles belum terbaca
+function buildFallbackProfile(user: User): UserProfile {
+  const metadata = user.user_metadata ?? {};
+  const rawNama = typeof metadata.nama === 'string' ? metadata.nama.trim() : '';
+  const email = user.email ?? '';
+  const fallbackNama = rawNama || (email ? email.split('@')[0] : 'Pengguna');
+  const fallbackRole = normalizeRole(metadata.role) ?? 'pembeli';
+  const rawNoHp =
+    typeof metadata.no_hp === 'string' ? metadata.no_hp.trim() : '';
+
+  return {
+    id: user.id,
+    nama: fallbackNama,
+    email,
+    role: fallbackRole,
+    no_hp: rawNoHp || null,
+  };
+}
+
+// Menerjemahkan pesan error umum dari Supabase Auth ke Bahasa Indonesia yang ramah
+function mapAuthErrorMessage(rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+
+  if (lower.includes('invalid login credentials')) {
+    return 'Email atau kata sandi tidak sesuai. Periksa kembali lalu coba lagi.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Email belum diverifikasi. Silakan buka kotak masuk email Anda terlebih dahulu.';
+  }
+  if (
+    lower.includes('user already registered') ||
+    lower.includes('already been registered')
+  ) {
+    return 'Email ini sudah terdaftar. Silakan masuk menggunakan akun Anda.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'Kata sandi minimal 6 karakter.';
+  }
+  if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
+    return 'Format alamat email tidak valid.';
+  }
+  if (lower.includes('network') || lower.includes('fetch')) {
+    return 'Koneksi internet bermasalah. Pastikan jaringan aktif lalu coba lagi.';
+  }
+
+  return rawMessage || 'Terjadi kendala saat memproses permintaan akun.';
+}
+
+// Membaca profil dari tabel public.profiles, dengan upaya pembuatan cadangan jika trigger belum selesai
+async function loadUserProfile(user: User): Promise<UserProfile> {
+  if (!isSupabaseConfigured) {
+    return buildFallbackProfile(user);
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, nama, email, role, no_hp, created_at, updated_at')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (!error && data) {
+    const validRole = normalizeRole(data.role) ?? 'pembeli';
+    return {
+      id: data.id,
+      nama: data.nama,
+      email: data.email,
+      role: validRole,
+      no_hp: data.no_hp ?? null,
+      created_at: data.created_at,
+      updated_at: data.updated_at,
+    };
+  }
+
+  // Jika baris profil belum tersedia sesaat setelah signUp, coba buat baris profil milik sendiri
+  // (diizinkan oleh policy RLS "Pengguna hanya dapat membuat profil sendiri" di schema.sql)
+  const fallback = buildFallbackProfile(user);
+  const { data: inserted, error: insertError } = await supabase
+    .from('profiles')
+    .upsert(
+      {
+        id: fallback.id,
+        nama: fallback.nama,
+        email: fallback.email,
+        role: fallback.role,
+        no_hp: fallback.no_hp,
+      },
+      { onConflict: 'id' }
+    )
+    .select('id, nama, email, role, no_hp, created_at, updated_at')
+    .maybeSingle();
+
+  if (!insertError && inserted) {
+    return {
+      id: inserted.id,
+      nama: inserted.nama,
+      email: inserted.email,
+      role: normalizeRole(inserted.role) ?? fallback.role,
+      no_hp: inserted.no_hp ?? null,
+      created_at: inserted.created_at,
+      updated_at: inserted.updated_at,
+    };
+  }
+
+  return fallback;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  // Menyimpan ID permintaan profil terbaru agar respons lama tidak menimpa data terbaru
+  const profileRequestIdRef = useRef(0);
+  // Simpan referensi user terbaru agar pembaruan token tidak memicu ulang pemuatan profil
+  const latestUserRef = useRef<User | null>(null);
+  latestUserRef.current = session?.user ?? null;
+
+  // Ambil sesi tersimpan saat aplikasi dibuka lalu dengarkan perubahan status autentikasi
+  useEffect(() => {
+    let isMounted = true;
+
+    async function bootstrapSession() {
+      try {
+        if (!isSupabaseConfigured) {
+          if (isMounted) {
+            setSession(null);
+            setProfile(null);
+            setSessionReady(true);
+          }
+          return;
+        }
+
+        const { data } = await supabase.auth.getSession();
+        if (isMounted) {
+          setSession(data.session ?? null);
+          setSessionReady(true);
+        }
+      } catch {
+        if (isMounted) {
+          setSession(null);
+          setProfile(null);
+          setSessionReady(true);
+        }
+      }
+    }
+
+    bootstrapSession();
+
+    // Sinkronisasi real-time ketika user login, logout, atau token diperbarui
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!isMounted) {
+        return;
+      }
+      setSession(nextSession ?? null);
+      setSessionReady(true);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Muat profil dari public.profiles setiap kali pengguna yang sedang login berubah
+  const activeUserId = session?.user?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionReady) {
+      return;
+    }
+
+    const currentUser = latestUserRef.current;
+    if (!activeUserId || !currentUser) {
+      profileRequestIdRef.current += 1;
+      setProfile(null);
+      setProfileLoading(false);
+      return;
+    }
+
+    const requestId = ++profileRequestIdRef.current;
+    setProfileLoading(true);
+
+    loadUserProfile(currentUser)
+      .then((loadedProfile) => {
+        if (profileRequestIdRef.current === requestId) {
+          setProfile(loadedProfile);
+        }
+      })
+      .catch(() => {
+        if (profileRequestIdRef.current === requestId) {
+          setProfile(buildFallbackProfile(currentUser));
+        }
+      })
+      .finally(() => {
+        if (profileRequestIdRef.current === requestId) {
+          setProfileLoading(false);
+        }
+      });
+  }, [sessionReady, activeUserId]);
+
+  // Helper untuk menyegarkan profil secara manual (misalnya lewat tarik layar / setelah edit profil)
+  const refreshProfile = useCallback(async (): Promise<UserProfile | null> => {
+    if (!session?.user) {
+      setProfile(null);
+      return null;
+    }
+
+    const requestId = ++profileRequestIdRef.current;
+    try {
+      const freshProfile = await loadUserProfile(session.user);
+      if (profileRequestIdRef.current === requestId) {
+        setProfile(freshProfile);
+      }
+      return freshProfile;
+    } catch {
+      return profile;
+    }
+  }, [session, profile]);
+
+  // Fungsi login ke Supabase Auth
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      if (!isSupabaseConfigured) {
+        return {
+          error:
+            'Konfigurasi Supabase belum terhubung. Lengkapi file .env terlebih dahulu.',
+        };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        return { error: mapAuthErrorMessage(error.message) };
+      }
+
+      if (data.session?.user) {
+        setSession(data.session);
+      }
+
+      return { error: null };
+    },
+    []
+  );
+
+  // Fungsi daftar akun baru dengan options.data (nama, role, no_hp) sesuai trigger schema.sql
+  const signUp = useCallback(
+    async ({
+      nama,
+      email,
+      password,
+      role,
+      noHp,
+    }: SignUpParams): Promise<AuthActionResult> => {
+      if (!isSupabaseConfigured) {
+        return {
+          error:
+            'Konfigurasi Supabase belum terhubung. Lengkapi file .env terlebih dahulu.',
+        };
+      }
+
+      const trimmedNama = nama.trim();
+      const trimmedEmail = email.trim().toLowerCase();
+      const trimmedNoHp = noHp?.trim() ?? '';
+
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: {
+            nama: trimmedNama,
+            role,
+            no_hp: trimmedNoHp || null,
+          },
+        },
+      });
+
+      if (error) {
+        return { error: mapAuthErrorMessage(error.message) };
+      }
+
+      // Jika verifikasi email aktif di proyek Supabase, sesi belum langsung dibuat
+      if (!data.session) {
+        return { error: null, needsEmailVerification: true };
+      }
+
+      setSession(data.session);
+      return { error: null, needsEmailVerification: false };
+    },
+    []
+  );
+
+  // Fungsi keluar akun yang membersihkan sesi Supabase dan state lokal
+  const signOut = useCallback(async (): Promise<AuthActionResult> => {
+    try {
+      if (isSupabaseConfigured) {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          return { error: mapAuthErrorMessage(error.message) };
+        }
+      }
+      profileRequestIdRef.current += 1;
+      setSession(null);
+      setProfile(null);
+      setProfileLoading(false);
+      return { error: null };
+    } catch {
+      return { error: 'Gagal keluar dari akun. Silakan coba lagi.' };
+    }
+  }, []);
+
+  // Tentukan role efektif dari profil database atau fallback metadata sesi
+  const user = session?.user ?? null;
+  const effectiveRole: UserRole | null = user
+    ? profile?.role ?? normalizeRole(user.user_metadata?.role) ?? 'pembeli'
+    : null;
+
+  // Loading bernilai true saat sesi awal belum siap atau profil user yang login sedang dimuat
+  const isWaitingForProfile = Boolean(user && (!profile || profile.id !== user.id));
+  const loading = !sessionReady || profileLoading || isWaitingForProfile;
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      user,
+      profile,
+      role: effectiveRole,
+      loading,
+      isAuthenticated: Boolean(user),
+      signIn,
+      signUp,
+      signOut,
+      refreshProfile,
+    }),
+    [
+      session,
+      user,
+      profile,
+      effectiveRole,
+      loading,
+      signIn,
+      signUp,
+      signOut,
+      refreshProfile,
+    ]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+// Hook praktis untuk mengakses state autentikasi di seluruh layar dan komponen
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth harus digunakan di dalam AuthProvider.');
+  }
+  return context;
+}

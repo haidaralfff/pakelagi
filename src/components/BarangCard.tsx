@@ -189,10 +189,9 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   categoryText: {
-    ...typography.caption,
+    ...typography.label,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '600',
     color: colors.textPrimary,
   },
   body: {

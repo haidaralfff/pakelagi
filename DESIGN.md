@@ -32,19 +32,18 @@ colors:
   tabbar-surface: "#FFFFFFF2"
   scrim: "#00000066"
 typography:
-  font-family: "Maison Neue, Inter, System"
-  weights:
-    book: { style: "Maison Neue Book", weight: 400, usage: "body text & paragraf" }
-    demi: { style: "Maison Neue Demi", weight: 600, usage: "subheading, card title & button" }
-    bold: { style: "Maison Neue Bold", weight: 700, usage: "heading & judul utama" }
-  display-price: { size: 24, lineHeight: 32, weight: 700, style: "Bold", letterSpacing: "-0.02em", tabular: true }
-  screen-title: { size: 22, lineHeight: 28, weight: 700, style: "Bold", letterSpacing: "-0.02em" }
-  section-title: { size: 16, lineHeight: 22, weight: 600, style: "Demi", letterSpacing: "-0.01em" }
-  card-title: { size: 14, lineHeight: 20, weight: 600, style: "Demi", letterSpacing: "0em" }
-  body: { size: 14, lineHeight: 20, weight: 400, style: "Book", letterSpacing: "0em" }
-  label: { size: 12, lineHeight: 16, weight: 600, style: "Demi", letterSpacing: "0.01em" }
-  caption: { size: 12, lineHeight: 16, weight: 400, style: "Book", letterSpacing: "0em" }
-  tab-label: { size: 11, lineHeight: 14, weight: 600, style: "Demi", letterSpacing: "0em" }
+  display-font: "Fraunces (SemiBold 600, Bold 700) — Editorial Boutique Wordmark & Screen Titles"
+  ui-font: "Plus Jakarta Sans (Regular 400, Medium 500, SemiBold 600, Bold 700) — UI, Body, Controls & Tabular Prices"
+  brand-wordmark: { family: "Fraunces", size: 23, lineHeight: 29, weight: 700, letterSpacing: "-0.4px" }
+  display-price: { family: "Plus Jakarta Sans", size: 26, lineHeight: 34, weight: 700, letterSpacing: "-0.5px", tabular: true }
+  screen-title: { family: "Fraunces", size: 24, lineHeight: 30, weight: 700, letterSpacing: "-0.4px" }
+  section-title: { family: "Plus Jakarta Sans", size: 16, lineHeight: 22, weight: 600, letterSpacing: "-0.2px" }
+  card-price: { family: "Plus Jakarta Sans", size: 15, lineHeight: 20, weight: 700, letterSpacing: "-0.2px", tabular: true }
+  card-title: { family: "Plus Jakarta Sans", size: 14, lineHeight: 20, weight: 500, letterSpacing: "0px" }
+  body: { family: "Plus Jakarta Sans", size: 14, lineHeight: 21, weight: 400, letterSpacing: "0px" }
+  label: { family: "Plus Jakarta Sans", size: 12, lineHeight: 16, weight: 600, letterSpacing: "0.2px" }
+  caption: { family: "Plus Jakarta Sans", size: 12, lineHeight: 17, weight: 400, letterSpacing: "0px" }
+  tab-label: { family: "Plus Jakarta Sans", size: 11, lineHeight: 14, weight: "600 active / 500 inactive", letterSpacing: "0.1px" }
 spacing:
   xxs: 4
   xs: 8
@@ -122,18 +121,20 @@ touchTarget:
 
 ## 4. Typography, Spacing, Radius & Elevation
 
-### Typography Scale (`Maison Neue`: Book / Demi / Bold)
-- **Kombinasi Weight Wajib**:
-  - **Maison Neue Book** (`400` / Regular): untuk body text, paragraf, placeholder, dan caption.
-  - **Maison Neue Demi** (`600` / Semibold-like): untuk subheading, card title (`nama_barang`), label field, chip aktif, dan button.
-  - **Maison Neue Bold** (`700` / Bold): untuk heading, judul utama layar, dan harga sorotan.
-- **Display Price**: `24/32`, **Bold** (`700`), `-0.02em`, `tabular-nums` (harga utama di halaman Detail).
-- **Screen Title**: `22/28`, **Bold** (`700`), `-0.02em` (Top App Bar `PakeLagi`, judul Auth).
-- **Section Title**: `16/22`, **Demi** (`600`), `-0.01em` (subheading, judul Bottom Sheet, judul Dialog, harga di Kartu).
-- **Card Title / Button**: `14/20`, **Demi** (`600`) (`nama_barang` maks 2 baris, label tombol).
-- **Body**: `14/20`, **Book** (`400`) (nilai input, keterangan kondisi fisik, copy empty state).
-- **Label / Chip / Helper**: `12/16`, **Demi** (`600`) untuk label/badge, **Book** (`400`) untuk teks bantu/error.
-- **Tab Label**: `11/14`, **Demi** (`600` saat aktif) / **Book** (`400` saat inaktif) di Bottom Tab Bar.
+### Typography Scale (Kombinasi `Fraunces` Display + `Plus Jakarta Sans` UI)
+- **Pasangan Font Resmi (`@expo-google-fonts`)**:
+  - **Fraunces (`600 SemiBold`, `700 Bold`)**: Editorial serif hangat untuk wordmark `PakeLagi` dan judul utama layar (`screenTitle`), memberi nuansa *Warm Curated Boutique*.
+  - **Plus Jakarta Sans (`400 Regular`, `500 Medium`, `600 SemiBold`, `700 Bold`)**: Sans-serif geometris-humanis karya Tokotype Indonesia untuk seluruh antarmuka operasional, harga tabular (`tabular-nums`), kartu produk, tombol, dan formulir.
+- **Brand Wordmark**: `Fraunces Bold`, `23/29`, `-0.4px` (Top App Bar `PakeLagi`).
+- **Display Price**: `Plus Jakarta Sans Bold`, `26/34`, `-0.5px`, `tabular-nums` (harga utama di halaman Detail).
+- **Screen Title**: `Fraunces Bold`, `24/30`, `-0.4px` (judul Auth, header layar, konfirmasi pesanan).
+- **Section Title**: `Plus Jakarta Sans SemiBold`, `16/22`, `-0.2px` (subheading, judul Bottom Sheet, judul Dialog).
+- **Card Price**: `Plus Jakarta Sans Bold`, `15/20`, `-0.2px`, `tabular-nums` (harga di kartu katalog, tegas kontras dengan nama barang).
+- **Card Title**: `Plus Jakarta Sans Medium`, `14/20` (`nama_barang` maks 2 baris).
+- **Button**: `Plus Jakarta Sans SemiBold`, `14/20`, `0.1px` (label tombol).
+- **Body**: `Plus Jakarta Sans Regular`, `14/21` (nilai input, deskripsi, copy empty state — leading 1.5x).
+- **Label / Chip / Helper**: `Plus Jakarta Sans SemiBold` `12/16` untuk label/badge, `Regular` `12/17` untuk teks bantu/caption.
+- **Tab Label**: `11/14`, `Plus Jakarta Sans SemiBold` saat aktif / `Medium` saat inaktif di Bottom Tab Bar.
 
 ### Spacing & Grid (Skala 4pt)
 - **Kanvas Referensi**: `412 x 915 dp` (universal Expo Android/iOS). Safe area atas `44`, safe area bawah `24-34` (terintegrasi pada Bottom Tab Bar).

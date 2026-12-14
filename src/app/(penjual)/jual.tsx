@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components';
 import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import { saveCapturedPhotoUri, getCapturedPhotoUri } from '@/lib/camera';
 
 // Ambil nilai tunggal dari parameter rute Expo Router
 function getSingleParam(value: string | string[] | undefined): string {
@@ -145,23 +146,23 @@ export default function JualKameraScreen() {
 
   // Ulangi pengambilan foto dari pratinjau (kembali ke viewfinder kamera)
   const handleRetakePhoto = () => {
+    setCameraReady(Platform.OS === 'web');
     setCapturedUri(null);
     setCameraError(null);
   };
 
-  // Lanjut ke Form Tambah/Edit Barang (P04a) membawa URI foto hasil kamera
+  // Lanjut ke Form Tambah/Edit Barang (P04a) membawa captureId agar URI asli tidak rusak oleh URL decoding
   const handleUsePhoto = () => {
     if (!capturedUri) {
       return;
     }
 
-    const nextPhotoUri = capturedUri;
-    setCapturedUri(null);
+    const captureId = saveCapturedPhotoUri(capturedUri);
 
     router.push({
       pathname: '/(penjual)/produk-form',
       params: {
-        photoUri: nextPhotoUri,
+        captureId,
         mode: isRetakeFromForm ? returnMode : 'create',
         ...(isRetakeFromForm && editId ? { editId } : {}),
         retake: isRetakeFromForm ? '1' : '0',
@@ -319,7 +320,7 @@ export default function JualKameraScreen() {
               color={colors.brandMint}
             />
             <Text style={styles.readyBadgeText}>
-              Foto terlihat jelas dan siap dipakai
+              Foto tajam dan siap dipasang
             </Text>
           </View>
         </View>
@@ -340,7 +341,7 @@ export default function JualKameraScreen() {
               size={18}
               color={colors.onPrimary}
             />
-            <Text style={styles.darkOutlinedButtonText}>Ulangi Foto</Text>
+            <Text style={styles.darkOutlinedButtonText}>Potret Ulang</Text>
           </Pressable>
 
           <Button
@@ -433,7 +434,7 @@ export default function JualKameraScreen() {
           </View>
           <View style={styles.guidePill}>
             <Text style={styles.guideText}>
-              Posisikan barang di dalam bingkai 4:3 dengan cahaya cukup
+              Arahkan barang di dalam bingkai 4:3 dengan cahaya cukup
             </Text>
           </View>
         </View>
@@ -731,8 +732,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   readyBadgeText: {
-    ...typography.caption,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.onPrimary,
   },
   previewActions: {

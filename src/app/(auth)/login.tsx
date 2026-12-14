@@ -4,14 +4,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState, type ComponentRef } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +35,10 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
 
+  // Ref untuk gulir otomatis ke pesan error dan pindah fokus dari Email ke Kata Sandi
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
   // State input formulir login
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,6 +51,12 @@ export default function LoginScreen() {
 
   // Validasi dan proses masuk ke akun Supabase
   const handleLogin = async () => {
+    // Cegah pengiriman ganda ketika proses masuk masih berjalan
+    if (submitting) {
+      return;
+    }
+
+    Keyboard.dismiss();
     setFormError(null);
 
     let hasValidationError = false;
@@ -68,17 +80,22 @@ export default function LoginScreen() {
     }
 
     if (hasValidationError) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
 
     setSubmitting(true);
-    const result = await signIn(trimmedEmail, password);
-    setSubmitting(false);
+    try {
+      const result = await signIn(trimmedEmail, password);
 
-    if (result.error) {
-      setFormError(result.error);
+      if (result.error) {
+        setFormError(result.error);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }
+      // Jika login berhasil, navigation guard di _layout.tsx otomatis mengarahkan sesuai role
+    } finally {
+      setSubmitting(false);
     }
-    // Jika login berhasil, navigation guard di _layout.tsx otomatis mengarahkan sesuai role
   };
 
   return (
@@ -87,6 +104,7 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={[
           styles.scrollContent,
           {
@@ -95,6 +113,7 @@ export default function LoginScreen() {
           },
         ]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.mainContent}>
@@ -108,8 +127,8 @@ export default function LoginScreen() {
             />
             <Text style={styles.title}>Masuk ke PakeLagi</Text>
             <Text style={styles.subtitle}>
-              Katalog pakaian, sepatu, dan aksesoris bekas layak pakai dengan
-              foto asli kamera HP.
+              Temukan pakaian, sepatu, dan aksesoris preloved dengan foto asli
+              langsung dari kamera penjual.
             </Text>
           </View>
 
@@ -144,10 +163,13 @@ export default function LoginScreen() {
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
               editable={!submitting}
             />
 
             <InputField
+              ref={passwordInputRef}
               label="Kata Sandi"
               leftIcon="lock-closed-outline"
               placeholder="Masukkan kata sandi"
@@ -179,12 +201,12 @@ export default function LoginScreen() {
 
           {/* Kotak informasi ringkas 2 peran akun sesuai rancangan A01_Login */}
           <View style={styles.roleInfoCard}>
-            <Text style={styles.roleInfoTitle}>Pilihan Peran Akun</Text>
+            <Text style={styles.roleInfoTitle}>Satu aplikasi, dua peran</Text>
             <Text style={styles.roleInfoText}>
-              Penjual: foto langsung dari kamera HP dan kelola stok barang.
+              Penjual: potret barang langsung dan kelola stok toko dengan mudah.
             </Text>
             <Text style={styles.roleInfoText}>
-              Pembeli: jelajahi katalog dan filter rentang harga.
+              Pembeli: pilih barang kurasi sesuai kondisi dan anggaran Anda.
             </Text>
           </View>
         </View>
@@ -196,13 +218,13 @@ export default function LoginScreen() {
             onPress={() => router.push('/(auth)/register')}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Daftar Sekarang"
+            accessibilityLabel="Daftar sekarang"
             style={({ pressed }) => [
               styles.footerLinkButton,
               pressed && styles.linkPressed,
             ]}
           >
-            <Text style={styles.footerLink}>Daftar Sekarang</Text>
+            <Text style={styles.footerLink}>Daftar sekarang</Text>
           </Pressable>
         </View>
       </ScrollView>

@@ -27,6 +27,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, FilterChip, InputField } from '@/components';
 import { useAuth } from '@/context/AuthContext';
+import {
+  clearCapturedPhotoUri,
+  getCapturedPhotoUri,
+} from '@/lib/camera';
 import { removeProductImage, uploadProductImage } from '@/lib/storage';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
@@ -59,6 +63,7 @@ export default function ProdukFormScreen() {
   const params = useLocalSearchParams<{
     mode?: string | string[];
     editId?: string | string[];
+    captureId?: string | string[];
     photoUri?: string | string[];
     retake?: string | string[];
     captureTs?: string | string[];
@@ -66,7 +71,10 @@ export default function ProdukFormScreen() {
 
   const mode = getSingleParam(params.mode) === 'edit' ? 'edit' : 'create';
   const editId = getSingleParam(params.editId);
-  const incomingPhotoUri = getSingleParam(params.photoUri);
+  const captureId = getSingleParam(params.captureId);
+  // Prioritaskan URI asli dari memori store agar path file iOS tidak rusak oleh URL decoding
+  const incomingPhotoUri =
+    getCapturedPhotoUri(captureId) || getSingleParam(params.photoUri);
   const isRetakeReturn = getSingleParam(params.retake) === '1';
   const captureTs = getSingleParam(params.captureTs);
   const isEditMode = mode === 'edit' && Boolean(editId);
@@ -325,6 +333,8 @@ export default function ProdukFormScreen() {
           await removeProductImage(existingStoragePath);
         }
 
+        clearCapturedPhotoUri(captureId);
+
         router.replace({
           pathname: '/(penjual)/produk/[id]',
           params: { id: editId },
@@ -352,6 +362,7 @@ export default function ProdukFormScreen() {
         );
       }
 
+      clearCapturedPhotoUri(captureId);
       router.replace('/(penjual)/katalog');
     } catch (err) {
       // Jika penyimpanan database gagal setelah foto baru terunggah, hapus file yatim di Storage

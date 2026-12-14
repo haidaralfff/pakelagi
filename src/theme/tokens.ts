@@ -118,124 +118,145 @@ export const shadows: Record<'flat' | 'sheet' | 'dialog', ViewStyle> = {
 };
 
 // ============================================================================
-// 5. TIPOGRAFI (MAISON NEUE BOOK / DEMI / BOLD + FALLBACK AMAN)
+// 5. TIPOGRAFI (KOMBINASI FRAUNCES DISPLAY SERIF + PLUS JAKARTA SANS UI)
 // ============================================================================
+// - Fraunces (SemiBold / Bold): karakter editorial hangat khusus wordmark & judul layar.
+// - Plus Jakarta Sans (Regular / Medium / SemiBold / Bold): sans-serif ergonomis karya desainer
+//   Indonesia (Tokotype) untuk harga tabular, kartu barang, formulir, tombol, dan isi teks.
 
-// Nama font resmi jika file .otf/.ttf Maison Neue dimuat lewat expo-font
-export const maisonNeueFonts = {
-  book: 'MaisonNeue-Book',
-  demi: 'MaisonNeue-Demi',
-  bold: 'MaisonNeue-Bold',
+// Nama font resmi yang dimuat lewat expo-font di src/app/_layout.tsx
+export const fontFamilies = {
+  displaySemiBold: 'Fraunces_600SemiBold',
+  displayBold: 'Fraunces_700Bold',
+  sansRegular: 'PlusJakartaSans_400Regular',
+  sansMedium: 'PlusJakartaSans_500Medium',
+  sansSemiBold: 'PlusJakartaSans_600SemiBold',
+  sansBold: 'PlusJakartaSans_700Bold',
 } as const;
 
-// Font cadangan per platform agar aplikasi tetap bersih bila file font kustom belum ditambahkan
+// Alias kompatibilitas bila ada referensi lama
+export const maisonNeueFonts = {
+  book: fontFamilies.sansRegular,
+  demi: fontFamilies.sansSemiBold,
+  bold: fontFamilies.sansBold,
+} as const;
+
+// Font cadangan per platform untuk fallback web
 const fallbackSans = Platform.select({
-  ios: 'System',
-  android: 'sans-serif',
-  web: '"Maison Neue", "Inter", system-ui, -apple-system, sans-serif',
-  default: 'System',
+  ios: fontFamilies.sansRegular,
+  android: fontFamilies.sansRegular,
+  web: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
+  default: fontFamilies.sansRegular,
 });
 
-// Helper untuk memilih family font sesuai status pemuatan Maison Neue
+// Helper untuk memilih family font secara konsisten
 export function getFontFamily(
   weight: keyof typeof maisonNeueFonts,
-  useCustomMaisonNeue = false
+  useCustomFont = true
 ): string | undefined {
-  if (useCustomMaisonNeue) {
+  if (useCustomFont) {
     return maisonNeueFonts[weight];
   }
   return fallbackSans;
 }
 
-// Skala tipografi standar PakeLagi (angka harga wajib tabular agar lurus sejajar)
+// Skala tipografi standar PakeLagi (tanpa fontWeight ganda agar bobot font kustom akurat di iOS & Android)
 export const typography = {
+  // Wordmark brand PakeLagi di Top App Bar (Fraunces Bold hangat)
+  brandWordmark: {
+    fontFamily: fontFamilies.displayBold,
+    fontSize: 23,
+    lineHeight: 29,
+    letterSpacing: -0.4,
+  } satisfies TextStyle,
+
+  // Harga sorotan utama di halaman Detail Barang (angka tabular lurus)
   displayPrice: {
-    fontFamily: fallbackSans,
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: '700',
-    letterSpacing: -0.48,
+    fontFamily: fontFamilies.sansBold,
+    fontSize: 26,
+    lineHeight: 34,
+    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   } satisfies TextStyle,
 
+  // Judul utama layar Auth, header halaman, dan layar konfirmasi (Fraunces Bold)
   screenTitle: {
-    fontFamily: fallbackSans,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-    letterSpacing: -0.44,
+    fontFamily: fontFamilies.displayBold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.4,
   } satisfies TextStyle,
 
+  // Subjudul seksi, judul Modal Bottom Sheet, dan judul Alert Dialog
   sectionTitle: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: -0.16,
+    letterSpacing: -0.2,
   } satisfies TextStyle,
 
+  // Harga di kartu katalog (Bold + tabular agar langsung kontras dengan nama barang)
   cardPrice: {
-    fontFamily: fallbackSans,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: -0.16,
+    fontFamily: fontFamilies.sansBold,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   } satisfies TextStyle,
 
+  // Nama barang pada kartu katalog & judul item daftar (Medium agar rapi di 2 baris)
   cardTitle: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
     letterSpacing: 0,
   } satisfies TextStyle,
 
+  // Teks tombol aksi utama & sekunder
   button: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
-    letterSpacing: 0,
+    letterSpacing: 0.1,
   } satisfies TextStyle,
 
+  // Isi teks umum, deskripsi barang, dan nilai input (leading lega 1.5x untuk keterbacaan Bahasa Indonesia)
   body: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansRegular,
     fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '400',
+    lineHeight: 21,
     letterSpacing: 0,
   } satisfies TextStyle,
 
+  // Label input form, badge status, dan chip terpilih
   label: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '600',
-    letterSpacing: 0.12,
+    letterSpacing: 0.2,
   } satisfies TextStyle,
 
+  // Metadata sekunder, teks bantu, dan keterangan ringkas
   caption: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansRegular,
     fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '400',
+    lineHeight: 17,
     letterSpacing: 0,
   } satisfies TextStyle,
 
+  // Label tab aktif pada Minimalist iOS Bottom Tab Bar
   tabLabelActive: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansSemiBold,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '600',
-    letterSpacing: 0,
+    letterSpacing: 0.1,
   } satisfies TextStyle,
 
+  // Label tab tidak aktif pada Minimalist iOS Bottom Tab Bar
   tabLabelInactive: {
-    fontFamily: fallbackSans,
+    fontFamily: fontFamilies.sansMedium,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '400',
     letterSpacing: 0,
   } satisfies TextStyle,
 } as const;
@@ -248,6 +269,7 @@ export const theme = {
   radius,
   shadows,
   typography,
+  fontFamilies,
   maisonNeueFonts,
 } as const;
 

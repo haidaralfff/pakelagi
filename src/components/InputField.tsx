@@ -3,7 +3,14 @@
 // awalan teks (misal "Rp"), ikon kiri, serta tombol tampil/sembunyikan kata sandi.
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, type ComponentProps } from 'react';
+import React, {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+} from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -15,7 +22,14 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import {
+  colors,
+  fontFamilies,
+  layout,
+  radius,
+  spacing,
+  typography,
+} from '@/theme/tokens';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -42,147 +56,168 @@ export interface InputFieldProps extends Omit<TextInputProps, 'style'> {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-export function InputField({
-  label,
-  error,
-  helperText,
-  prefixText,
-  leftIcon,
-  rightIcon,
-  onRightIconPress,
-  secureTextToggle = false,
-  secureTextEntry,
-  variant = 'default',
-  containerStyle,
-  editable = true,
-  onFocus,
-  onBlur,
-  ...textInputProps
-}: InputFieldProps) {
-  // Simpan status fokus agar border otomatis berubah warna menjadi hijau primer
-  const [isFocused, setIsFocused] = useState(false);
-  // Simpan status visibilitas kata sandi jika secureTextToggle diaktifkan
-  const [isPasswordHidden, setIsPasswordHidden] = useState(
-    Boolean(secureTextEntry || secureTextToggle)
-  );
+// Tipe instance TextInput untuk React Native 0.88+ agar ref mendukung focus() & blur()
+export type InputFieldRef = ComponentRef<typeof TextInput>;
 
-  const hasError = Boolean(error);
+// Mendukung forwardRef agar layar form bisa memindahkan fokus antar input (Next -> input berikutnya)
+export const InputField = forwardRef<InputFieldRef, InputFieldProps>(
+  function InputField(
+    {
+      label,
+      error,
+      helperText,
+      prefixText,
+      leftIcon,
+      rightIcon,
+      onRightIconPress,
+      secureTextToggle = false,
+      secureTextEntry,
+      variant = 'default',
+      containerStyle,
+      editable = true,
+      onFocus,
+      onBlur,
+      ...textInputProps
+    },
+    ref
+  ) {
+    // Ref internal ke TextInput agar ketukan pada kotak input langsung memfokuskan kursor
+    const innerInputRef = useRef<InputFieldRef>(null);
+    useImperativeHandle(ref, () => innerInputRef.current as InputFieldRef);
 
-  // Tentukan warna dan ketebalan border sesuai kondisi input
-  const borderColor = hasError
-    ? colors.error
-    : isFocused
-      ? colors.primary
-      : variant === 'subtle'
-        ? colors.borderDivider
-        : colors.borderControl;
+    // Simpan status fokus agar border otomatis berubah warna menjadi hijau primer
+    const [isFocused, setIsFocused] = useState(false);
+    // Simpan status visibilitas kata sandi jika secureTextToggle diaktifkan
+    const [isPasswordHidden, setIsPasswordHidden] = useState(
+      Boolean(secureTextEntry || secureTextToggle)
+    );
 
-  const borderWidth = hasError || isFocused ? 1.5 : 1;
+    const hasError = Boolean(error);
 
-  // Warna teks & ikon berubah merah saat validasi gagal agar langsung terlihat
-  const iconColor = hasError
-    ? colors.error
-    : isFocused
-      ? colors.primary
-      : colors.textSecondary;
+    // Tentukan warna dan ketebalan border sesuai kondisi input
+    const borderColor = hasError
+      ? colors.error
+      : isFocused
+        ? colors.primary
+        : variant === 'subtle'
+          ? colors.borderDivider
+          : colors.borderControl;
 
-  return (
-    <View style={[styles.wrapper, containerStyle]}>
-      {label ? (
-        <Text style={[styles.label, hasError && styles.labelError]}>
-          {label}
-        </Text>
-      ) : null}
+    const borderWidth = hasError || isFocused ? 1.5 : 1;
 
-      <View
-        style={[
-          styles.inputContainer,
-          variant === 'subtle' ? styles.subtleSurface : styles.defaultSurface,
-          { borderColor, borderWidth },
-          !editable && styles.disabledContainer,
-        ]}
-      >
-        {leftIcon ? (
-          <Ionicons
-            name={leftIcon}
-            size={18}
-            color={iconColor}
-            style={styles.leftIcon}
-          />
-        ) : null}
+    // Warna teks & ikon berubah merah saat validasi gagal agar langsung terlihat
+    const iconColor = hasError
+      ? colors.error
+      : isFocused
+        ? colors.primary
+        : colors.textSecondary;
 
-        {prefixText ? (
-          <Text style={[styles.prefixText, hasError && styles.textError]}>
-            {prefixText}
+    return (
+      <View style={[styles.wrapper, containerStyle]}>
+        {label ? (
+          <Text style={[styles.label, hasError && styles.labelError]}>
+            {label}
           </Text>
         ) : null}
 
-        <TextInput
-          {...textInputProps}
-          editable={editable}
-          secureTextEntry={secureTextToggle ? isPasswordHidden : secureTextEntry}
-          placeholderTextColor={colors.textSecondary}
-          onFocus={(event) => {
-            setIsFocused(true);
-            onFocus?.(event);
-          }}
-          onBlur={(event) => {
-            setIsFocused(false);
-            onBlur?.(event);
-          }}
-          style={[styles.input, hasError && styles.textError]}
-        />
-
-        {/* Ikon peringatan merah muncul otomatis saat input memiliki pesan error */}
-        {hasError ? (
-          <Ionicons
-            name="alert-circle-outline"
-            size={18}
-            color={colors.error}
-            style={styles.rightIndicator}
-          />
-        ) : null}
-
-        {/* Tombol tampil/sembunyikan kata sandi dengan area sentuh minimal 44x44dp */}
-        {secureTextToggle ? (
-          <Pressable
-            onPress={() => setIsPasswordHidden((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isPasswordHidden
-                ? 'Tampilkan kata sandi'
-                : 'Sembunyikan kata sandi'
+        <Pressable
+          onPress={() => {
+            if (editable) {
+              innerInputRef.current?.focus();
             }
-            hitSlop={6}
-            style={styles.rightActionButton}
-          >
+          }}
+          style={[
+            styles.inputContainer,
+            variant === 'subtle' ? styles.subtleSurface : styles.defaultSurface,
+            { borderColor, borderWidth },
+            !editable && styles.disabledContainer,
+          ]}
+        >
+          {leftIcon ? (
             <Ionicons
-              name={isPasswordHidden ? 'eye-outline' : 'eye-off-outline'}
+              name={leftIcon}
               size={18}
-              color={colors.textSecondary}
+              color={iconColor}
+              style={styles.leftIcon}
             />
-          </Pressable>
-        ) : rightIcon && !hasError ? (
-          <Pressable
-            onPress={onRightIconPress}
-            disabled={!onRightIconPress}
-            hitSlop={6}
-            style={styles.rightActionButton}
-          >
-            <Ionicons name={rightIcon} size={18} color={iconColor} />
-          </Pressable>
+          ) : null}
+
+          {prefixText ? (
+            <Text style={[styles.prefixText, hasError && styles.textError]}>
+              {prefixText}
+            </Text>
+          ) : null}
+
+          <TextInput
+            ref={innerInputRef}
+            {...textInputProps}
+            editable={editable}
+            secureTextEntry={
+              secureTextToggle ? isPasswordHidden : secureTextEntry
+            }
+            placeholderTextColor={colors.textSecondary}
+            onFocus={(event) => {
+              setIsFocused(true);
+              onFocus?.(event);
+            }}
+            onBlur={(event) => {
+              setIsFocused(false);
+              onBlur?.(event);
+            }}
+            style={[styles.input, hasError && styles.textError]}
+          />
+
+          {/* Ikon peringatan merah muncul otomatis saat input memiliki pesan error */}
+          {hasError ? (
+            <Ionicons
+              name="alert-circle-outline"
+              size={18}
+              color={colors.error}
+              style={styles.rightIndicator}
+            />
+          ) : null}
+
+          {/* Tombol tampil/sembunyikan kata sandi dengan area sentuh minimal 44x44dp */}
+          {secureTextToggle ? (
+            <Pressable
+              onPress={() => setIsPasswordHidden((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isPasswordHidden
+                  ? 'Tampilkan kata sandi'
+                  : 'Sembunyikan kata sandi'
+              }
+              hitSlop={6}
+              style={styles.rightActionButton}
+            >
+              <Ionicons
+                name={isPasswordHidden ? 'eye-outline' : 'eye-off-outline'}
+                size={18}
+                color={colors.textSecondary}
+              />
+            </Pressable>
+          ) : rightIcon && !hasError ? (
+            <Pressable
+              onPress={onRightIconPress}
+              disabled={!onRightIconPress}
+              hitSlop={6}
+              style={styles.rightActionButton}
+            >
+              <Ionicons name={rightIcon} size={18} color={iconColor} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+
+        {/* Tampilkan pesan error di bawah field; jika tidak ada error, tampilkan helperText */}
+        {hasError ? (
+          <Text style={styles.errorMessage}>{error}</Text>
+        ) : helperText ? (
+          <Text style={styles.helperMessage}>{helperText}</Text>
         ) : null}
       </View>
-
-      {/* Tampilkan pesan error di bawah field; jika tidak ada error, tampilkan helperText */}
-      {hasError ? (
-        <Text style={styles.errorMessage}>{error}</Text>
-      ) : helperText ? (
-        <Text style={styles.helperMessage}>{helperText}</Text>
-      ) : null}
-    </View>
-  );
-}
+    );
+  }
+);
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -217,7 +252,7 @@ const styles = StyleSheet.create({
   },
   prefixText: {
     ...typography.body,
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansSemiBold,
     color: colors.textSecondary,
     marginRight: 6,
   },

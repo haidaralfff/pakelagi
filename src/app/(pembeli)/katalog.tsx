@@ -340,7 +340,7 @@ export default function KatalogPembeliScreen() {
           onRightIconPress={
             searchQuery.length > 0 ? () => setSearchQuery('') : undefined
           }
-          placeholder="Cari pakaian, sepatu, aksesoris..."
+          placeholder="Cari barang, ukuran, atau nama toko..."
           value={searchQuery}
           onChangeText={setSearchQuery}
           returnKeyType="search"
@@ -412,7 +412,7 @@ export default function KatalogPembeliScreen() {
         <Text style={styles.summaryText}>
           {hasSearchOrCategoryFilter
             ? `Menampilkan ${filteredProducts.length} dari ${products.length} barang tersedia`
-            : `${products.length} barang preloved siap dibeli`}
+            : `${products.length} barang pilihan siap dibeli`}
         </Text>
       ) : null}
     </View>
@@ -436,14 +436,14 @@ export default function KatalogPembeliScreen() {
             />
           </View>
           <Text style={styles.emptyTitle}>
-            Tidak ada barang di rentang harga ini
+            Belum ada barang di rentang ini
           </Text>
           <Text style={styles.emptySubtitle}>
-            Coba perluas rentang harga atau reset filter untuk melihat seluruh
-            barang preloved yang tersedia.
+            Coba longgarkan batas harga atau ubah pilihan kondisi untuk melihat
+            koleksi lainnya.
           </Text>
           <Button
-            label="Reset Filter"
+            label="Atur Ulang Filter"
             variant="outlined"
             leftIcon="refresh-outline"
             onPress={handleResetPriceFilter}
@@ -467,11 +467,10 @@ export default function KatalogPembeliScreen() {
           </View>
           <Text style={styles.emptyTitle}>Barang tidak ditemukan</Text>
           <Text style={styles.emptySubtitle}>
-            Tidak ada barang yang cocok dengan kata kunci atau kategori yang
-            dipilih.
+            Coba kata kunci lain atau lihat semua kategori.
           </Text>
           <Button
-            label="Reset Pencarian"
+            label="Tampilkan Semua"
             variant="outlined"
             leftIcon="refresh-outline"
             onPress={handleResetAllFilters}
@@ -492,13 +491,13 @@ export default function KatalogPembeliScreen() {
             color={colors.primary}
           />
         </View>
-        <Text style={styles.emptyTitle}>Katalog Barang Belum Tersedia</Text>
+        <Text style={styles.emptyTitle}>Katalog masih kosong</Text>
         <Text style={styles.emptySubtitle}>
-          Belum ada barang preloved dengan stok tersedia saat ini. Tarik layar
-          ke bawah untuk memeriksa pembaruan terbaru.
+          Belum ada barang yang tersedia saat ini. Tarik layar ke bawah untuk
+          memuat koleksi terbaru.
         </Text>
         <Button
-          label="Muat Ulang"
+          label="Muat Ulang Katalog"
           variant="outlined"
           leftIcon="refresh-outline"
           onPress={() => fetchAvailableProducts()}

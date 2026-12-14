@@ -156,7 +156,7 @@ export default function KatalogPenjualScreen() {
         onRightIconPress={
           searchQuery.length > 0 ? () => setSearchQuery('') : undefined
         }
-        placeholder="Cari pakaian, sepatu, aksesoris..."
+        placeholder="Cari nama barang, ukuran, atau kategori..."
         value={searchQuery}
         onChangeText={setSearchQuery}
         returnKeyType="search"
@@ -196,7 +196,7 @@ export default function KatalogPenjualScreen() {
           <Text style={styles.summaryText}>
             {isFiltering
               ? `Menampilkan ${filteredProducts.length} dari ${products.length} barang`
-              : `${products.length} barang di katalog ${profile?.nama ?? 'toko Anda'}`}
+              : `${products.length} barang aktif di ${profile?.nama ?? 'toko Anda'}`}
           </Text>
         </View>
       ) : null}
@@ -226,11 +226,10 @@ export default function KatalogPenjualScreen() {
           </View>
           <Text style={styles.emptyTitle}>Barang tidak ditemukan</Text>
           <Text style={styles.emptySubtitle}>
-            Tidak ada barang yang cocok dengan kata kunci atau kategori yang
-            dipilih.
+            Coba ganti kata kunci atau pilih kategori lain.
           </Text>
           <Button
-            label="Reset Pencarian"
+            label="Tampilkan Semua"
             variant="outlined"
             leftIcon="refresh-outline"
             onPress={handleResetSearch}
@@ -250,13 +249,13 @@ export default function KatalogPenjualScreen() {
             color={colors.primary}
           />
         </View>
-        <Text style={styles.emptyTitle}>Belum ada barang di katalog</Text>
+        <Text style={styles.emptyTitle}>Katalog toko masih kosong</Text>
         <Text style={styles.emptySubtitle}>
-          Potret kondisi asli pakaian, sepatu, atau aksesoris preloved dari
-          kamera HP agar tampil di katalog toko Anda.
+          Potret barang preloved pertama Anda langsung dari kamera agar segera
+          tampil untuk pembeli.
         </Text>
         <Button
-          label="+ Tambah Barang"
+          label="Potret & Jual Barang"
           leftIcon="camera-outline"
           onPress={() => router.navigate('/(penjual)/jual')}
           fullWidth

@@ -3,14 +3,16 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState, type ComponentRef } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +24,16 @@ import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
 // Validasi format email dasar sebelum dikirim ke Supabase Auth
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+// Validasi nomor HP: hanya karakter nomor wajar dengan jumlah digit asli 8–15 angka
+function isValidPhoneNumber(value: string): boolean {
+  const trimmed = value.trim();
+  if (!/^[0-9+\-\s]+$/.test(trimmed)) {
+    return false;
+  }
+  const digitCount = trimmed.replace(/\D/g, '').length;
+  return digitCount >= 8 && digitCount <= 15;
 }
 
 // Konfigurasi dua kartu peran akun sesuai spesifikasi DESIGN.md
@@ -36,13 +48,13 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
   {
     value: 'penjual',
     title: 'Penjual',
-    description: 'Potret kamera & kelola stok barang',
+    description: 'Jual barang preloved dengan foto kamera asli',
     icon: 'storefront-outline',
   },
   {
     value: 'pembeli',
     title: 'Pembeli',
-    description: 'Lihat katalog & filter rentang harga',
+    description: 'Cari barang pilihan sesuai kondisi & harga',
     icon: 'bag-handle-outline',
   },
 ];
@@ -51,6 +63,12 @@ export default function RegisterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { signUp } = useAuth();
+
+  // Ref untuk gulir otomatis ke banner error/sukses dan perpindahan fokus antar input
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const noHpInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // State pilihan peran dan input formulir pendaftaran
   const [selectedRole, setSelectedRole] = useState<UserRole>('penjual');
@@ -81,6 +99,12 @@ export default function RegisterScreen() {
 
   // Validasi form dan daftarkan akun baru ke Supabase Auth
   const handleRegister = async () => {
+    // Cegah pengiriman ganda ketika permintaan sebelumnya masih berjalan
+    if (submitting) {
+      return;
+    }
+
+    Keyboard.dismiss();
     setFormError(null);
     setVerificationNotice(null);
 
@@ -120,40 +144,47 @@ export default function RegisterScreen() {
       setPasswordError(undefined);
     }
 
-    // Nomor HP bersifat opsional, namun jika diisi pastikan hanya karakter nomor yang wajar
-    if (trimmedNoHp && !/^[0-9+\-\s]{8,18}$/.test(trimmedNoHp)) {
-      setNoHpError('Masukkan nomor HP yang valid, minimal 8 angka.');
+    // Nomor HP bersifat opsional, namun jika diisi pastikan jumlah digit asli 8–15 angka
+    if (trimmedNoHp && !isValidPhoneNumber(trimmedNoHp)) {
+      setNoHpError('Masukkan nomor HP yang valid (8–15 angka).');
       hasValidationError = true;
     } else {
       setNoHpError(undefined);
     }
 
     if (hasValidationError) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
 
     setSubmitting(true);
-    const result = await signUp({
-      nama: trimmedNama,
-      email: trimmedEmail,
-      password,
-      role: selectedRole,
-      noHp: trimmedNoHp || undefined,
-    });
-    setSubmitting(false);
+    try {
+      const result = await signUp({
+        nama: trimmedNama,
+        email: trimmedEmail,
+        password,
+        role: selectedRole,
+        noHp: trimmedNoHp || undefined,
+      });
 
-    if (result.error) {
-      setFormError(result.error);
-      return;
-    }
+      if (result.error) {
+        setFormError(result.error);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
 
-    // Jika proyek Supabase mewajibkan konfirmasi email, tampilkan pesan sukses yang jelas
-    if (result.needsEmailVerification) {
-      setVerificationNotice(
-        'Akun berhasil dibuat. Periksa kotak masuk email Anda untuk verifikasi, lalu masuk kembali.'
-      );
+      // Jika proyek Supabase mewajibkan konfirmasi email, tampilkan pesan sukses dan kosongkan sandi
+      if (result.needsEmailVerification) {
+        setPassword('');
+        setVerificationNotice(
+          'Akun berhasil dibuat. Cek kotak masuk email Anda untuk konfirmasi, lalu masuk kembali.'
+        );
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }
+      // Jika sesi langsung aktif, navigation guard di _layout.tsx otomatis mengarahkan sesuai role
+    } finally {
+      setSubmitting(false);
     }
-    // Jika sesi langsung aktif, navigation guard di _layout.tsx otomatis mengarahkan sesuai role
   };
 
   const isSeller = selectedRole === 'penjual';
@@ -176,21 +207,23 @@ export default function RegisterScreen() {
         >
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle}>Daftar Akun</Text>
+        <Text style={styles.headerTitle}>Buat Akun</Text>
       </View>
 
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: insets.bottom + spacing.xl },
         ]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.mainContent}>
           {/* Bagian pilihan kartu peran akun: Penjual vs Pembeli */}
           <View style={styles.roleSection}>
-            <Text style={styles.sectionLabel}>Pilih Peran Akun</Text>
+            <Text style={styles.sectionLabel}>Anda mendaftar sebagai?</Text>
             <View style={styles.roleRow}>
               {ROLE_OPTIONS.map((option) => {
                 const isSelected = selectedRole === option.value;
@@ -200,6 +233,8 @@ export default function RegisterScreen() {
                     onPress={() => {
                       setSelectedRole(option.value);
                       if (namaError) setNamaError(undefined);
+                      if (formError) setFormError(null);
+                      if (verificationNotice) setVerificationNotice(null);
                     }}
                     disabled={submitting}
                     accessibilityRole="radio"
@@ -319,10 +354,13 @@ export default function RegisterScreen() {
               error={namaError}
               autoCapitalize="words"
               returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => emailInputRef.current?.focus()}
               editable={!submitting}
             />
 
             <InputField
+              ref={emailInputRef}
               label="Email"
               leftIcon="mail-outline"
               placeholder="nama@email.com"
@@ -339,11 +377,14 @@ export default function RegisterScreen() {
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
               editable={!submitting}
             />
 
             <InputField
-              label="Kata Sandi (min. 6 karakter)"
+              ref={passwordInputRef}
+              label="Kata Sandi"
               leftIcon="lock-closed-outline"
               placeholder="Minimal 6 karakter"
               value={password}
@@ -353,16 +394,23 @@ export default function RegisterScreen() {
                 if (formError) setFormError(null);
               }}
               error={passwordError}
+              helperText="Gunakan minimal 6 karakter agar akun tetap aman."
               secureTextToggle
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="new-password"
-              textContentType="newPassword"
+              // Hindari overlay Strong Password iOS yang sering mengunci ketikan manual saat daftar
+              textContentType={
+                Platform.OS === 'ios' ? 'oneTimeCode' : 'newPassword'
+              }
               returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => noHpInputRef.current?.focus()}
               editable={!submitting}
             />
 
             <InputField
+              ref={noHpInputRef}
               label="Nomor HP / WhatsApp (Opsional)"
               leftIcon="call-outline"
               placeholder="Contoh: 081234567890"
@@ -375,10 +423,12 @@ export default function RegisterScreen() {
               error={noHpError}
               helperText={
                 isSeller
-                  ? 'Memudahkan pembeli menghubungi toko lewat WhatsApp.'
-                  : 'Membantu koordinasi pengiriman alamat atau COD.'
+                  ? 'Dipakai pembeli untuk menghubungi toko Anda lewat WhatsApp.'
+                  : 'Memudahkan penjual berkoordinasi saat pengantaran atau COD.'
               }
               keyboardType="phone-pad"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
               returnKeyType="done"
               onSubmitEditing={handleRegister}
               editable={!submitting}

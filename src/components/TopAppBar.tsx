@@ -15,7 +15,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import {
+  colors,
+  fontFamilies,
+  layout,
+  radius,
+  spacing,
+  typography,
+} from '@/theme/tokens';
 
 // Muat aset logo brand PakeLagi secara statis agar langsung tampil tanpa jeda jaringan
 const brandLogoSource = require('../../assets/images/brand-logo.png');
@@ -161,7 +168,7 @@ const styles = StyleSheet.create({
     height: 40,
   },
   wordmark: {
-    ...typography.screenTitle,
+    ...typography.brandWordmark,
     color: colors.textPrimary,
   },
   actionsGroup: {
@@ -193,9 +200,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cartBadgeText: {
+    fontFamily: fontFamilies.sansBold,
     color: colors.onPrimary,
     fontSize: 10,
     lineHeight: 12,
-    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

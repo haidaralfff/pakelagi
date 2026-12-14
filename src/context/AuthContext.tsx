@@ -101,7 +101,10 @@ function buildFallbackProfile(user: User): UserProfile {
 function mapAuthErrorMessage(rawMessage: string): string {
   const lower = rawMessage.toLowerCase();
 
-  if (lower.includes('invalid login credentials')) {
+  if (
+    lower.includes('invalid login credentials') ||
+    lower.includes('invalid_credentials')
+  ) {
     return 'Email atau kata sandi tidak sesuai. Periksa kembali lalu coba lagi.';
   }
   if (lower.includes('email not confirmed')) {
@@ -116,10 +119,33 @@ function mapAuthErrorMessage(rawMessage: string): string {
   if (lower.includes('password should be at least')) {
     return 'Kata sandi minimal 6 karakter.';
   }
-  if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
+  if (
+    lower.includes('invalid email') ||
+    lower.includes('unable to validate email')
+  ) {
     return 'Format alamat email tidak valid.';
   }
-  if (lower.includes('network') || lower.includes('fetch')) {
+  if (
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('only request this after')
+  ) {
+    return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit lalu coba lagi.';
+  }
+  if (lower.includes('database error saving new user')) {
+    return 'Gagal menyimpan profil akun di server. Pastikan skema database Supabase sudah dijalankan.';
+  }
+  if (
+    lower.includes('signup is disabled') ||
+    lower.includes('signups not allowed')
+  ) {
+    return 'Pendaftaran akun baru sedang dinonaktifkan pada server.';
+  }
+  if (
+    lower.includes('network') ||
+    lower.includes('fetch') ||
+    lower.includes('timeout')
+  ) {
     return 'Koneksi internet bermasalah. Pastikan jaringan aktif lalu coba lagi.';
   }
 
@@ -300,7 +326,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [session, profile]);
 
-  // Fungsi login ke Supabase Auth
+  // Fungsi login ke Supabase Auth dengan penanganan error jaringan agar tombol tidak macet
   const signIn = useCallback(
     async (email: string, password: string): Promise<AuthActionResult> => {
       if (!isSupabaseConfigured) {
@@ -310,20 +336,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
 
-      if (error) {
-        return { error: mapAuthErrorMessage(error.message) };
+        if (error) {
+          return { error: mapAuthErrorMessage(error.message) };
+        }
+
+        if (data.session?.user) {
+          setSession(data.session);
+        }
+
+        return { error: null };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Koneksi internet bermasalah.';
+        return { error: mapAuthErrorMessage(message) };
       }
-
-      if (data.session?.user) {
-        setSession(data.session);
-      }
-
-      return { error: null };
     },
     []
   );
@@ -348,29 +380,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const trimmedEmail = email.trim().toLowerCase();
       const trimmedNoHp = noHp?.trim() ?? '';
 
-      const { data, error } = await supabase.auth.signUp({
-        email: trimmedEmail,
-        password,
-        options: {
-          data: {
-            nama: trimmedNama,
-            role,
-            no_hp: trimmedNoHp || null,
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            data: {
+              nama: trimmedNama,
+              role,
+              no_hp: trimmedNoHp || null,
+            },
           },
-        },
-      });
+        });
 
-      if (error) {
-        return { error: mapAuthErrorMessage(error.message) };
+        if (error) {
+          return { error: mapAuthErrorMessage(error.message) };
+        }
+
+        // Deteksi email yang sudah terdaftar saat verifikasi email aktif di Supabase:
+        // Supabase mengembalikan user tanpa error namun array identities kosong
+        if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          return {
+            error:
+              'Email ini sudah terdaftar. Silakan masuk menggunakan akun Anda.',
+          };
+        }
+
+        // Jika verifikasi email aktif di proyek Supabase, sesi belum langsung dibuat
+        if (!data.session) {
+          return { error: null, needsEmailVerification: true };
+        }
+
+        setSession(data.session);
+        return { error: null, needsEmailVerification: false };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Koneksi internet bermasalah.';
+        return { error: mapAuthErrorMessage(message) };
       }
-
-      // Jika verifikasi email aktif di proyek Supabase, sesi belum langsung dibuat
-      if (!data.session) {
-        return { error: null, needsEmailVerification: true };
-      }
-
-      setSession(data.session);
-      return { error: null, needsEmailVerification: false };
     },
     []
   );

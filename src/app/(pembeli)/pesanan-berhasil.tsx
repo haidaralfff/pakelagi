@@ -72,8 +72,8 @@ export default function PesananBerhasilScreen() {
           <Text style={styles.title}>Pesanan Berhasil Dibuat</Text>
           <Text style={styles.subtitle}>
             {safeOrderCount > 1
-              ? `${safeOrderCount} pesanan telah tercatat dan stok barang berhasil diamankan untuk Anda.`
-              : 'Pesanan Anda telah tercatat dan stok barang berhasil diamankan.'}
+              ? `${safeOrderCount} pesanan sudah tercatat dan stok barang telah diamankan untuk Anda.`
+              : 'Pesanan Anda sudah tercatat dan stok barang telah diamankan.'}
           </Text>
         </View>
 
@@ -124,8 +124,8 @@ export default function PesananBerhasilScreen() {
           />
           <Text style={styles.nextStepText}>
             {metodePembayaran === 'COD'
-              ? 'Penjual akan segera memproses pesanan Anda. Siapkan pembayaran tunai saat barang diterima.'
-              : 'Buka halaman Pesanan Saya untuk melihat instruksi pembayaran dan menghubungi penjual agar pesanan segera diproses.'}
+              ? 'Penjual akan segera menyiapkan pesanan Anda. Siapkan pembayaran tunai saat barang diterima.'
+              : 'Cek halaman Pesanan Saya untuk melihat detail pembayaran dan menghubungi penjual.'}
           </Text>
         </View>
 

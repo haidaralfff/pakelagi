@@ -1,6 +1,17 @@
 // Layout akar Expo Router untuk aplikasi PakeLagi.
 // Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login dan role (penjual/pembeli).
 
+import {
+  Fraunces_600SemiBold,
+  Fraunces_700Bold,
+} from '@expo-google-fonts/fraunces';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import {
   Stack,
@@ -8,6 +19,7 @@ import {
   useRouter,
   useSegments,
 } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -16,6 +28,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { colors, spacing, typography } from '@/theme/tokens';
+
+// Tahan splash screen bawaan sampai font kustom Fraunces & Plus Jakarta Sans siap dipakai
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Abaikan jika splash screen sudah tertutup lebih dulu pada mode hot reload
+});
 
 // Muat logo brand untuk tampilan pemuatan sesi awal agar transisi terasa mulus
 const brandLogoSource = require('../../assets/images/brand-logo.png');
@@ -97,6 +114,26 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // Muat hanya 6 bobot font yang dipakai aplikasi agar cepat dan bebas FOUT
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces_600SemiBold,
+    Fraunces_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <SafeAreaProvider>
       <AuthProvider>

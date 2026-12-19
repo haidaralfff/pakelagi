@@ -10,6 +10,11 @@
 -- Saat supabase.auth.signUp(), kirim metadata user:
 --   options: { data: { nama: 'Nama Toko / Pembeli', role: 'penjual' | 'pembeli', no_hp: '08...' } }
 -- Trigger otomatis akan mengisi tabel public.profiles dari metadata tersebut.
+-- Model akun saat ini: satu akun dapat memiliki can_sell = true dan
+-- can_buy = true sekaligus (dual-role). Role awal hanya tampilan awal;
+-- izin dibaca dari can_sell / can_buy. File ini adalah skema kanonis untuk
+-- instalasi baru; `migrasi_dua_peran_katalog.sql` adalah acuan yang sama
+-- untuk database yang sudah terlanjur berjalan.
 -- ============================================================================
 
 -- Aktifkan ekstensi UUID jika belum aktif (umumnya sudah aktif di Supabase)
@@ -17,10 +22,13 @@ create extension if not exists pgcrypto;
 
 
 -- ============================================================================
--- 1. TABEL PROFIL PENGGUNA (SUMBER ROLE SERVER-SIDE: penjual & pembeli)
+-- 1. TABEL PROFIL PENGGUNA (ROLE AWAL + KEMAMPUAN can_sell / can_buy)
 -- ============================================================================
 -- Menyimpan nama tampilan/toko, nomor HP opsional (untuk tombol Chat Penjual),
--- dan role pengguna yang terkunci agar pembeli tidak bisa menaikkan role sendiri.
+-- alamat_toko yang OPSIONAL (boleh NULL; tidak memblokir simpan barang dan
+-- hanya ditampilkan di kartu barang bila terisi), role awal pengguna, serta
+-- kemampuan can_sell / can_buy yang terkunci dari sisi klien agar pengguna
+-- tidak bisa menaikkan kemampuan sendiri di luar alur resmi aplikasi.
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   nama text not null check (char_length(trim(nama)) > 0),
@@ -34,7 +42,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Pastikan database lama ikut mendapat kolom dua peran & alamat toko (aman dijalankan ulang)
+-- Pastikan database lama ikut mendapat kolom dua peran & alamat toko opsional (aman dijalankan ulang)
 alter table public.profiles add column if not exists alamat_toko text;
 alter table public.profiles add column if not exists can_sell boolean not null default true;
 alter table public.profiles add column if not exists can_buy boolean not null default true;
@@ -534,7 +542,10 @@ grant execute on function public.checkout_cart(uuid[], text, text, text) to auth
 
 
 -- ============================================================================
--- 8. ROW LEVEL SECURITY (RLS) — PROTEKSI 2 ROLE (PENJUAL & PEMBELI)
+-- 8. ROW LEVEL SECURITY (RLS) — PROTEKSI KEMAMPUAN (can_sell / can_buy)
+-- Nama policy lama yang mengandung kata "penjual"/"pembeli" dipertahankan
+-- agar skrip ini aman dijalankan ulang pada database yang sudah ada; arti
+-- sesungguhnya mengikuti fungsi is_penjual() / is_pembeli() di bagian 6c.
 -- ============================================================================
 alter table public.profiles enable row level security;
 alter table public.products enable row level security;

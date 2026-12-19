@@ -1,6 +1,6 @@
 # PakeLagi — Aplikasi Katalog Barang Preloved UMKM
 
-**PakeLagi** adalah aplikasi mobile katalog dan transaksi barang preloved (bekas layak pakai) untuk pelaku UMKM, mencakup kategori **Pakaian**, **Sepatu**, dan **Aksesoris**. Aplikasi ini dirancang untuk **2 peran pengguna (Penjual & Pembeli)** dengan fokus pada kepercayaan kondisi fisik barang melalui **kamera real-time**, **filter rentang harga & kondisi**, **validasi angka positif**, serta **pengurangan stok otomatis secara atomik** saat checkout.
+**PakeLagi** adalah aplikasi mobile katalog dan transaksi barang preloved (bekas layak pakai) untuk pelaku UMKM, mencakup kategori **Pakaian**, **Sepatu**, dan **Aksesoris**. Aplikasi ini dirancang untuk **satu akun yang dapat berperan sebagai Penjual sekaligus Pembeli** (`can_sell` & `can_buy`) dengan fokus pada kepercayaan kondisi fisik barang melalui **foto kamera real-time atau galeri**, **filter rentang harga & kondisi**, **validasi angka positif**, serta **pengurangan stok otomatis secara atomik** saat checkout.
 
 Antarmuka PakeLagi mengusung arah desain **Warm Curated Boutique** (permukaan netral hangat agar warna asli foto barang tetap akurat) dengan navigasi **Minimalist iOS Bottom Tab Bar** berbasis peran.
 
@@ -9,17 +9,17 @@ Antarmuka PakeLagi mengusung arah desain **Warm Curated Boutique** (permukaan ne
 ## Fitur Utama (Phase 1–5)
 
 ### Autentikasi & Manajemen Peran
-- **Daftar & Masuk 2 Peran (`penjual` / `pembeli`)** menggunakan Supabase Auth dengan persistensi sesi di `AsyncStorage`.
-- **Sinkronisasi Profil Otomatis**: pendaftaran akun otomatis membentuk data di tabel `public.profiles` melalui trigger Postgres, dengan peran terkunci di sisi server.
-- **Navigation Guard Otomatis**: pengguna diarahkan langsung ke grup layar sesuai status login dan perannya (`(auth)`, `(penjual)`, atau `(pembeli)`).
+- **Daftar & Masuk Satu Akun Dua Kemampuan** menggunakan Supabase Auth dengan persistensi sesi di `AsyncStorage`. Role awal (`penjual` / `pembeli`) hanya menentukan tampilan awal; satu akun dapat memiliki `can_sell = true` dan `can_buy = true` sekaligus dan berpindah mode penjual/pembeli dari halaman Akun.
+- **Sinkronisasi Profil Otomatis**: pendaftaran akun otomatis membentuk data di tabel `public.profiles` melalui trigger Postgres, termasuk `can_sell` / `can_buy` (default `true`) dan `alamat_toko` opsional.
+- **Navigation Guard**: pengguna diarahkan ke grup layar sesuai mode aktif (`(auth)`, `(penjual)`, atau `(pembeli)`).
 
 ### Sisi Penjual (4 Tab: `Katalog · Jual · Pesanan · Akun`)
 - **Katalog Toko**: menampilkan seluruh produk milik penjual dalam grid 2 kolom, lengkap dengan pencarian, chip kategori (`Semua`, `Pakaian`, `Sepatu`, `Aksesoris`), *pull-to-refresh*, dan *empty state* saat katalog masih kosong.
-- **Kamera Real-Time (`expo-camera`)**: layar pengambilan foto *full-screen darkroom* dengan permintaan izin kamera, bingkai panduan rasio `4:3`, kontrol flash (`Mati`, `Nyala`, `Auto`), ganti kamera depan/belakang, serta layar pratinjau (**Ulangi Foto** / **Pakai Foto Ini**).
-- **Unggah Foto ke Supabase Storage**: foto hasil kamera otomatis diunggah ke bucket `product-images` di folder milik penjual (`<seller_id>/<timestamp>.jpg`, maks. 5 MB) dan foto lama dibersihkan saat produk dihapus/diganti.
-- **CRUD Barang & Validasi Ketat**: tambah, lihat detail, edit, dan hapus barang (dengan dialog konfirmasi) beserta kriteria lengkap (**Kategori**, **Kondisi**: `Seperti Baru` / `Baik` / `Layak Pakai`, **Ukuran**, **Deskripsi** opsional) dan validasi angka bulat ketat (`harga > 0`, `stok >= 0`, foto wajib tersedia).
+- **Kamera Real-Time & Galeri (`expo-camera`, `expo-image-picker`)**: layar pengambilan foto *full-screen darkroom* dengan permintaan izin kamera, bingkai panduan rasio `4:3`, kontrol flash (`Mati`, `Nyala`, `Auto`), ganti kamera depan/belakang, pilihan mengambil foto dari galeri, serta layar pratinjau (**Ulangi Foto** / **Pakai Foto Ini**).
+- **Unggah Foto ke Supabase Storage**: foto dari kamera atau galeri otomatis diunggah ke bucket `product-images` di folder milik penjual (`<seller_id>/<timestamp>.<ext>`, maks. 5 MB) dan foto lama dibersihkan saat produk dihapus/diganti.
+- **CRUD Barang & Validasi Ketat**: tambah, lihat detail, edit, dan hapus barang (dengan dialog konfirmasi) beserta kriteria lengkap (**Kategori**, **Kondisi**: `Seperti Baru` / `Baik` / `Layak Pakai`, **Ukuran**, **Deskripsi** opsional) dan validasi angka bulat ketat (`harga > 0`, `stok >= 0`, foto wajib tersedia dari kamera atau galeri).
 - **Pesanan Masuk**: daftar pesanan pembeli dengan filter status (`Semua`, `Menunggu Pembayaran`, `Diproses`, `Selesai`), rincian item, info pengiriman & pembayaran, serta pembaruan status berurutan (`Menunggu Pembayaran` -> `Diproses` -> `Selesai`).
-- **Akun Penjual**: informasi profil toko, ringkasan jumlah produk, dan tombol keluar akun.
+- **Akun Penjual**: informasi profil toko (nama toko, nomor HP, **alamat toko opsional** — boleh kosong dan tidak memblokir penyimpanan barang; alamat hanya tampil di kartu barang bila terisi), ringkasan jumlah produk, pergantian ke mode Pembeli, dan tombol keluar akun.
 
 ### Sisi Pembeli (3 Tab: `Katalog · Pesanan · Akun`)
 - **Katalog Preloved**: menampilkan barang dengan stok tersedia (`stok > 0`) lengkap dengan *loading skeleton* 2 kolom, pencarian (nama barang, kategori, kondisi, ukuran, nama toko), chip kategori, dan *pull-to-refresh*.
@@ -38,10 +38,10 @@ Antarmuka PakeLagi mengusung arah desain **Warm Curated Boutique** (permukaan ne
 - **Navigasi**: [Expo Router](https://docs.expo.dev/router/introduction/) (`~58.0.35`, *file-based routing* dengan *typed routes*)
 - **Bahasa**: TypeScript (`~6.0.3`)
 - **Backend & Database**: [Supabase](https://supabase.com/) (`@supabase/supabase-js`)
-  - **Supabase Auth** (login/register 2 role + metadata profil)
-  - **Supabase Postgres** (tabel relasional, *check constraints*, *Row Level Security* 2 role, trigger pengurangan stok otomatis, dan RPC `checkout_cart`)
-  - **Supabase Storage** (bucket publik `product-images` dengan RLS per folder penjual)
-- **Kamera & Media**: `expo-camera`, `expo-image`
+  - **Supabase Auth** (login/register satu akun dua kemampuan + metadata profil)
+  - **Supabase Postgres** (tabel relasional, *check constraints*, *Row Level Security* berbasis `can_sell` / `can_buy`, trigger pengurangan stok otomatis, dan RPC `checkout_cart`)
+  - **Supabase Storage** (bucket publik `product-images` dengan RLS per folder pemilik)
+- **Kamera & Media**: `expo-camera`, `expo-image-picker`, `expo-image`
 - **Ikon & UI**: `@expo/vector-icons` (`Ionicons`), `react-native-safe-area-context`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-screens`
 - **Penyimpanan Lokal**: `@react-native-async-storage/async-storage`
 
@@ -132,8 +132,10 @@ Skrip `supabase/schema.sql` bersifat *idempotent* (aman dijalankan ulang) dan ot
 - **5 tabel utama**: `public.profiles`, `public.products`, `public.cart_items`, `public.orders`, dan `public.order_items` beserta constraint validasi (`harga > 0`, `stok >= 0`, `qty > 0`).
 - **Trigger otomatis**: pembuatan profil saat registrasi (`on_auth_user_created`), validasi stok keranjang (`trg_cart_items_validate_qty`), pemotongan stok atomik saat pesanan dibuat (`trg_order_items_decrement_stock`), dan penjagaan transisi status pesanan (`trg_orders_guard_update`).
 - **Fungsi RPC**: `public.checkout_cart` untuk checkout atomik bebas *race condition* (`FOR UPDATE`).
-- **Row Level Security (RLS)**: pembatasan akses penuh untuk peran `penjual` dan `pembeli`.
-- **Supabase Storage**: bucket publik `product-images` (maks. 5 MB, format `jpeg`/`png`/`webp`) dengan policy upload/hapus hanya untuk penjual di foldernya sendiri.
+- **Row Level Security (RLS)**: pembatasan akses berdasarkan kemampuan akun — `is_penjual()` membaca `profiles.can_sell` dan `is_pembeli()` membaca `profiles.can_buy`, selalu digabungkan dengan kepemilikan (`auth.uid() = seller_id` / `buyer_id`). Satu akun dapat memiliki kedua kemampuan sekaligus. Kolom `profiles.alamat_toko` bersifat **opsional** (boleh `NULL`) dan tidak memblokir penyimpanan barang.
+- **Supabase Storage**: bucket publik `product-images` (maks. 5 MB, format `jpeg`/`png`/`webp`) dengan policy upload/hapus hanya untuk pemilik di foldernya sendiri.
+
+> **Urutan rilis penting:** jalankan `supabase/schema.sql` (instalasi baru) atau `supabase/migrasi_dua_peran_katalog.sql` (database yang sudah ada) di Supabase **sebelum** aplikasi versi terbaru dipakai, karena kode membaca kolom `can_sell`, `can_buy`, dan `alamat_toko`.
 
 ---
 

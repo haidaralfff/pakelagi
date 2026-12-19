@@ -111,12 +111,11 @@ export default function AkunPenjualScreen() {
     const trimmedNoHp = noHpToko.trim();
     const trimmedAlamat = alamatToko.trim();
 
+    // Alamat toko bersifat opsional: boleh kosong dan disimpan sebagai null,
+    // sesuai perilaku form produk yang tidak memblokir simpan barang.
     const nextErrors: { nama?: string; alamat?: string } = {};
     if (!trimmedNama) {
       nextErrors.nama = 'Nama toko wajib diisi.';
-    }
-    if (!trimmedAlamat) {
-      nextErrors.alamat = 'Alamat toko wajib diisi agar tampil di katalog.';
     }
 
     setProfileFieldErrors(nextErrors);
@@ -145,7 +144,7 @@ export default function AkunPenjualScreen() {
         .update({
           nama: trimmedNama,
           no_hp: trimmedNoHp || null,
-          alamat_toko: trimmedAlamat,
+          alamat_toko: trimmedAlamat || null,
         })
         .eq('id', user.id)
         .select('id')
@@ -307,7 +306,7 @@ export default function AkunPenjualScreen() {
           </View>
         </View>
 
-        {/* Peringatan bila alamat toko belum diisi agar barang bisa tampil di katalog */}
+        {/* Petunjuk bila alamat toko belum diisi (opsional; barang tetap bisa disimpan & tampil) */}
         {!profile?.alamat_toko?.trim() ? (
           <View style={styles.warningBanner} accessibilityRole="alert">
             <Ionicons
@@ -317,7 +316,8 @@ export default function AkunPenjualScreen() {
             />
             <Text style={styles.warningBannerText}>
               Alamat toko belum diisi. Lengkapi formulir Profil Toko di bawah agar
-              barang dapat disimpan dan tampil di katalog pembeli.
+              alamat tampil di kartu barang. Barang tetap dapat disimpan dan
+              tampil di katalog pembeli tanpa alamat.
             </Text>
           </View>
         ) : null}

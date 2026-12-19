@@ -10,6 +10,7 @@ import {
   type FlashMode,
 } from 'expo-camera';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components';
 import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
-import { saveCapturedPhotoUri, getCapturedPhotoUri } from '@/lib/camera';
+import { saveCapturedPhotoUri } from '@/lib/camera';
 
 // Ambil nilai tunggal dari parameter rute Expo Router
 function getSingleParam(value: string | string[] | undefined): string {
@@ -68,12 +69,22 @@ export default function JualKameraScreen() {
   const [cameraReady, setCameraReady] = useState(Platform.OS === 'web');
   const [capturing, setCapturing] = useState(false);
   const [capturedUri, setCapturedUri] = useState<string | null>(null);
+  const [capturedMimeType, setCapturedMimeType] = useState<string | null>(null);
+  const [capturedSource, setCapturedSource] = useState<'camera' | 'gallery'>(
+    'camera'
+  );
+  const [pickingGallery, setPickingGallery] = useState(false);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   // Bersihkan pratinjau dan error saat layar kamera ditinggalkan agar selalu segar saat dibuka lagi
   useEffect(() => {
     if (!isFocused) {
       setCapturedUri(null);
+      setCapturedMimeType(null);
+      setCapturedSource('camera');
+      setPickingGallery(false);
+      setPreparingPhoto(false);
       setCameraError(null);
       setCapturing(false);
       setCameraReady(Platform.OS === 'web');
@@ -83,6 +94,8 @@ export default function JualKameraScreen() {
   // Tutup layar kamera dan kembali ke halaman asal (form barang jika foto ulang, atau katalog penjual)
   const handleClose = useCallback(() => {
     setCapturedUri(null);
+    setCapturedMimeType(null);
+    setCapturedSource('camera');
     setCameraError(null);
 
     if (isRetakeFromForm) {
@@ -134,6 +147,8 @@ export default function JualKameraScreen() {
         return;
       }
 
+      setCapturedMimeType('image/jpeg');
+      setCapturedSource('camera');
       setCapturedUri(result.uri);
     } catch {
       setCameraError(
@@ -144,35 +159,94 @@ export default function JualKameraScreen() {
     }
   };
 
+  // Pilih foto barang dari galeri HP sebagai alternatif kamera real-time
+  const handlePickFromGallery = async () => {
+    if (capturing || pickingGallery) {
+      return;
+    }
+
+    setCameraError(null);
+    setPickingGallery(true);
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.78,
+        selectionLimit: 1,
+      });
+
+      if (result.canceled) {
+        return;
+      }
+
+      const asset = result.assets?.[0];
+      if (!asset?.uri) {
+        setCameraError(
+          'Foto tidak berhasil dibaca dari galeri. Silakan pilih foto lain.'
+        );
+        return;
+      }
+
+      setCapturedMimeType(asset.mimeType ?? null);
+      setCapturedSource('gallery');
+      setCapturedUri(asset.uri);
+    } catch {
+      setCameraError(
+        'Gagal membuka galeri. Periksa izin akses foto lalu coba lagi.'
+      );
+    } finally {
+      setPickingGallery(false);
+    }
+  };
+
   // Ulangi pengambilan foto dari pratinjau (kembali ke viewfinder kamera)
   const handleRetakePhoto = () => {
     setCameraReady(Platform.OS === 'web');
     setCapturedUri(null);
+    setCapturedMimeType(null);
+    setCapturedSource('camera');
     setCameraError(null);
   };
 
   // Lanjut ke Form Tambah/Edit Barang (P04a) membawa captureId agar URI asli tidak rusak oleh URL decoding
-  const handleUsePhoto = () => {
-    if (!capturedUri) {
+  const handleUsePhoto = async () => {
+    if (!capturedUri || preparingPhoto) {
       return;
     }
 
-    const captureId = saveCapturedPhotoUri(capturedUri);
+    setPreparingPhoto(true);
+    setCameraError(null);
 
-    router.push({
-      pathname: '/(penjual)/produk-form',
-      params: {
-        captureId,
-        mode: isRetakeFromForm ? returnMode : 'create',
-        ...(isRetakeFromForm && editId ? { editId } : {}),
-        retake: isRetakeFromForm ? '1' : '0',
-        captureTs: String(Date.now()),
-      },
-    });
+    try {
+      // Simpan juga ke AsyncStorage agar foto tidak hilang bila Expo Go memuat ulang JS runtime
+      const captureId = await saveCapturedPhotoUri(
+        capturedUri,
+        capturedMimeType
+      );
+
+      router.push({
+        pathname: '/(penjual)/produk-form',
+        params: {
+          captureId,
+          mode: isRetakeFromForm ? returnMode : 'create',
+          ...(isRetakeFromForm && editId ? { editId } : {}),
+          retake: isRetakeFromForm ? '1' : '0',
+          captureTs: String(Date.now()),
+        },
+      });
+    } catch (err) {
+      console.error('[jual] Gagal menyiapkan foto untuk form:', err);
+      setCameraError(
+        'Gagal menyiapkan foto. Silakan tekan "Pakai Foto Ini" sekali lagi.'
+      );
+    } finally {
+      setPreparingPhoto(false);
+    }
   };
 
   // Tampilan pemuatan awal sementara status izin kamera sedang dibaca
-  if (!permission) {
+  if (!permission && !capturedUri) {
     return (
       <View style={styles.darkroomScreen}>
         {isFocused ? <StatusBar style="light" /> : null}
@@ -185,8 +259,8 @@ export default function JualKameraScreen() {
   }
 
   // Tampilan permintaan izin kamera apabila pengguna belum memberi akses
-  if (!permission.granted) {
-    const canAskAgain = permission.canAskAgain ?? true;
+  if (!permission?.granted && !capturedUri) {
+    const canAskAgain = permission?.canAskAgain ?? true;
 
     return (
       <View
@@ -257,11 +331,24 @@ export default function JualKameraScreen() {
               )}
 
               <Button
+                label="Pilih dari Galeri"
+                leftIcon="images-outline"
+                variant="outlined"
+                onPress={handlePickFromGallery}
+                loading={pickingGallery}
+                fullWidth
+              />
+
+              <Button
                 label={isRetakeFromForm ? 'Kembali ke Form' : 'Kembali ke Katalog'}
                 variant="outlined"
                 onPress={handleClose}
                 fullWidth
               />
+
+              {cameraError ? (
+                <Text style={styles.permissionErrorText}>{cameraError}</Text>
+              ) : null}
             </View>
           </View>
         </View>
@@ -325,29 +412,48 @@ export default function JualKameraScreen() {
           </View>
         </View>
 
-        {/* Bar aksi bawah: Ulangi Foto & Pakai Foto Ini */}
+        {/* Bar aksi bawah: Ulangi/Ganti Foto & Pakai Foto Ini */}
         <View style={styles.previewActions}>
           <Pressable
-            onPress={handleRetakePhoto}
+            onPress={
+              capturedSource === 'gallery'
+                ? handlePickFromGallery
+                : handleRetakePhoto
+            }
+            disabled={pickingGallery || preparingPhoto}
             accessibilityRole="button"
-            accessibilityLabel="Ulangi Foto"
+            accessibilityLabel={
+              capturedSource === 'gallery' ? 'Ganti Foto' : 'Ulangi Foto'
+            }
             style={({ pressed }) => [
               styles.darkOutlinedButton,
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="refresh-outline"
-              size={18}
-              color={colors.onPrimary}
-            />
-            <Text style={styles.darkOutlinedButtonText}>Potret Ulang</Text>
+            {pickingGallery ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <Ionicons
+                name={
+                  capturedSource === 'gallery'
+                    ? 'images-outline'
+                    : 'refresh-outline'
+                }
+                size={18}
+                color={colors.onPrimary}
+              />
+            )}
+            <Text style={styles.darkOutlinedButtonText}>
+              {capturedSource === 'gallery' ? 'Ganti Foto' : 'Potret Ulang'}
+            </Text>
           </Pressable>
 
           <Button
             label="Pakai Foto Ini"
             leftIcon="checkmark"
             onPress={handleUsePhoto}
+            loading={preparingPhoto}
+            disabled={pickingGallery || preparingPhoto}
             style={styles.usePhotoButton}
           />
         </View>
@@ -488,7 +594,26 @@ export default function JualKameraScreen() {
             </View>
           </Pressable>
 
-          <View style={styles.topBarSpacer} />
+          <Pressable
+            onPress={handlePickFromGallery}
+            disabled={pickingGallery || capturing}
+            accessibilityRole="button"
+            accessibilityLabel="Pilih foto dari galeri"
+            style={({ pressed }) => [
+              styles.iconCircleButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            {pickingGallery ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <Ionicons
+                name="images-outline"
+                size={22}
+                color={colors.onPrimary}
+              />
+            )}
+          </Pressable>
         </View>
       </View>
     </View>
@@ -701,6 +826,11 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: spacing.sm,
     marginTop: spacing.sm,
+  },
+  permissionErrorText: {
+    ...typography.caption,
+    color: '#FCA5A5',
+    textAlign: 'center',
   },
   previewBody: {
     flex: 1,

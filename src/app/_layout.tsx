@@ -1,5 +1,5 @@
 // Layout akar Expo Router untuk aplikasi PakeLagi.
-// Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login dan role (penjual/pembeli).
+// Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login (akun login bebas masuk mode penjual maupun pembeli).
 
 import {
   Fraunces_600SemiBold,
@@ -37,9 +37,10 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 // Muat logo brand untuk tampilan pemuatan sesi awal agar transisi terasa mulus
 const brandLogoSource = require('../../assets/images/brand-logo.png');
 
-// Komponen penjaga rute (navigation guard) yang mengarahkan pengguna otomatis sesuai status auth & role
+// Komponen penjaga rute (navigation guard) yang mengarahkan pengguna otomatis sesuai status auth.
+// Akun yang sudah login boleh membuka grup (penjual) maupun (pembeli) karena satu akun punya dua peran.
 function RootNavigator() {
-  const { loading, isAuthenticated, role } = useAuth();
+  const { loading, isAuthenticated, role, canSell, canBuy } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
@@ -65,19 +66,36 @@ function RootNavigator() {
       return;
     }
 
-    // Pengguna sudah login sebagai penjual: arahkan ke grup tab Penjual
-    if (role === 'penjual') {
-      if (!inPenjualGroup) {
+    // Pengguna yang sudah login tetapi masih di layar auth: arahkan ke mode aktifnya
+    if (inAuthGroup) {
+      if (role === 'penjual') {
         router.replace('/(penjual)/katalog');
+      } else {
+        router.replace('/(pembeli)/katalog');
       }
       return;
     }
 
-    // Pengguna sudah login sebagai pembeli: arahkan ke grup tab Pembeli
-    if (!inPembeliGroup) {
+    // Akun login bebas berpindah antara mode penjual dan pembeli;
+    // hanya arahkan ulang bila kemampuan tersebut tidak dimiliki akun.
+    if (inPenjualGroup && !canSell) {
       router.replace('/(pembeli)/katalog');
+      return;
     }
-  }, [isNavigationReady, loading, isAuthenticated, role, rootSegment, router]);
+
+    if (inPembeliGroup && !canBuy) {
+      router.replace('/(penjual)/katalog');
+    }
+  }, [
+    isNavigationReady,
+    loading,
+    isAuthenticated,
+    role,
+    canSell,
+    canBuy,
+    rootSegment,
+    router,
+  ]);
 
   return (
     <View style={styles.root}>

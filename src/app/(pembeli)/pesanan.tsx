@@ -168,7 +168,8 @@ export default function PesananPembeliScreen() {
             seller:profiles!seller_id (
               id,
               nama,
-              no_hp
+              no_hp,
+              alamat_toko
             ),
             order_items (
               id,

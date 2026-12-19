@@ -27,9 +27,17 @@ create table if not exists public.profiles (
   email text not null,
   role text not null check (role in ('penjual', 'pembeli')),
   no_hp text,
+  alamat_toko text,
+  can_sell boolean not null default true,
+  can_buy boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Pastikan database lama ikut mendapat kolom dua peran & alamat toko (aman dijalankan ulang)
+alter table public.profiles add column if not exists alamat_toko text;
+alter table public.profiles add column if not exists can_sell boolean not null default true;
+alter table public.profiles add column if not exists can_buy boolean not null default true;
 
 create index if not exists idx_profiles_role on public.profiles (role);
 
@@ -161,7 +169,7 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, nama, email, role, no_hp)
+  insert into public.profiles (id, nama, email, role, no_hp, alamat_toko, can_sell, can_buy)
   values (
     new.id,
     coalesce(
@@ -174,7 +182,10 @@ begin
         then new.raw_user_meta_data->>'role'
       else 'pembeli'
     end,
-    nullif(trim(new.raw_user_meta_data->>'no_hp'), '')
+    nullif(trim(new.raw_user_meta_data->>'no_hp'), ''),
+    null,
+    true,
+    true
   )
   on conflict (id) do nothing;
 
@@ -188,7 +199,7 @@ after insert on auth.users
 for each row execute function public.handle_new_user();
 
 -- Sinkronisasi profil untuk user yang mungkin sudah terdaftar sebelum skrip ini dijalankan
-insert into public.profiles (id, nama, email, role, no_hp)
+insert into public.profiles (id, nama, email, role, no_hp, alamat_toko, can_sell, can_buy)
 select
   u.id,
   coalesce(nullif(trim(u.raw_user_meta_data->>'nama'), ''), split_part(u.email, '@', 1)),
@@ -198,11 +209,15 @@ select
       then u.raw_user_meta_data->>'role'
     else 'pembeli'
   end,
-  nullif(trim(u.raw_user_meta_data->>'no_hp'), '')
+  nullif(trim(u.raw_user_meta_data->>'no_hp'), ''),
+  null,
+  true,
+  true
 from auth.users u
 on conflict (id) do nothing;
 
--- 6c. Helper pengecekan role pengguna aktif di server (dipakai oleh RLS)
+-- 6c. Helper pengecekan kemampuan pengguna aktif di server (dipakai oleh RLS)
+-- Satu akun dapat memiliki can_sell = true dan can_buy = true sekaligus.
 create or replace function public.is_penjual()
 returns boolean
 language sql
@@ -213,7 +228,7 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = auth.uid() and role = 'penjual'
+    where id = auth.uid() and can_sell = true
   );
 $$;
 
@@ -227,7 +242,7 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = auth.uid() and role = 'pembeli'
+    where id = auth.uid() and can_buy = true
   );
 $$;
 
@@ -536,13 +551,19 @@ to authenticated
 using (true);
 
 -- User hanya bisa membuat profil untuk dirinya sendiri (cadangan selain trigger signUp)
+-- Semua akun baru otomatis memiliki kemampuan jual dan beli.
 drop policy if exists "Pengguna hanya dapat membuat profil sendiri" on public.profiles;
 create policy "Pengguna hanya dapat membuat profil sendiri"
 on public.profiles for insert
 to authenticated
-with check (auth.uid() = id and role in ('penjual', 'pembeli'));
+with check (
+  auth.uid() = id
+  and role in ('penjual', 'pembeli')
+  and can_sell = true
+  and can_buy = true
+);
 
--- User hanya bisa mengubah profil miliknya dan dilarang mengubah role sendiri
+-- User hanya bisa mengubah data profil miliknya (nama, no_hp, alamat_toko) tanpa mengubah role/kemampuan
 drop policy if exists "Pengguna hanya dapat mengubah profil sendiri tanpa ubah role" on public.profiles;
 create policy "Pengguna hanya dapat mengubah profil sendiri tanpa ubah role"
 on public.profiles for update
@@ -551,6 +572,8 @@ using (auth.uid() = id)
 with check (
   auth.uid() = id
   and role = (select p.role from public.profiles p where p.id = auth.uid())
+  and can_sell = (select p.can_sell from public.profiles p where p.id = auth.uid())
+  and can_buy = (select p.can_buy from public.profiles p where p.id = auth.uid())
 );
 
 -- ---- Policies: public.products ----
@@ -665,7 +688,28 @@ with check (
 
 
 -- ============================================================================
--- 9. SUPABASE STORAGE BUCKET: product-images (FOTO BARANG DARI KAMERA)
+-- 9. HAK AKSES TABEL (GRANT) — MENCEGAH "permission denied for table ..."
+-- ============================================================================
+-- RLS tetap menjadi penjaga utama; GRANT hanya membuka izin dasar bagi role login.
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+
+grant select, insert, update on table public.profiles to authenticated;
+
+grant select, insert, update, delete on table public.cart_items to authenticated;
+grant select, insert, update, delete on table public.orders to authenticated;
+grant select, insert on table public.order_items to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+grant execute on function public.is_penjual() to authenticated;
+grant execute on function public.is_pembeli() to authenticated;
+
+-- ============================================================================
+-- 10. SUPABASE STORAGE BUCKET: product-images (FOTO BARANG DARI KAMERA)
 -- ============================================================================
 -- Bucket bersifat publik untuk dibaca agar expo-image bisa langsung memuat foto_url.
 -- Upload, ubah, dan hapus dibatasi hanya untuk penjual di folder miliknya:
@@ -722,3 +766,6 @@ using (
   and public.is_penjual()
   and (storage.foldername(name))[1] = auth.uid()::text
 );
+
+-- Minta PostgREST memuat ulang cache skema agar kolom/policy baru langsung dikenali aplikasi
+notify pgrst, 'reload schema';

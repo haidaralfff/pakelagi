@@ -7,9 +7,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
   ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   View,
@@ -25,10 +25,21 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
-import { PRODUCT_CATEGORIES, type ProductRecord } from '@/types/seller';
+import {
+  PRODUCT_CATEGORIES,
+  type ProductRecord,
+  type SellerProductCategory,
+} from '@/types/seller';
 
 // Daftar pilihan filter kategori untuk katalog Penjual (tanpa filter harga sesuai DESIGN.md)
 const CATEGORY_TABS = ['Semua', ...PRODUCT_CATEGORIES] as const;
+
+// Satu kelompok kategori pada SectionList katalog penjual (berisi baris grid 2 kolom)
+interface SellerCatalogSection {
+  title: SellerProductCategory;
+  count: number;
+  data: Array<{ key: string; items: ProductRecord[] }>;
+}
 
 export default function KatalogPenjualScreen() {
   const router = useRouter();
@@ -126,6 +137,34 @@ export default function KatalogPenjualScreen() {
       return searchableText.includes(normalizedQuery);
     });
   }, [products, selectedCategory, searchQuery]);
+
+  // Kelompokkan barang terfilter per kategori resmi (Pakaian, Sepatu, Aksesoris)
+  // lalu pasangkan menjadi baris 2 kolom. Kategori kosong tidak ditampilkan.
+  const groupedSections = useMemo<SellerCatalogSection[]>(() => {
+    return PRODUCT_CATEGORIES.map((category) => {
+      const items = filteredProducts.filter(
+        (item) => item.kategori === category
+      );
+
+      if (items.length === 0) {
+        return null;
+      }
+
+      const rows: Array<{ key: string; items: ProductRecord[] }> = [];
+      for (let index = 0; index < items.length; index += 2) {
+        rows.push({
+          key: `${category}-${index}`,
+          items: items.slice(index, index + 2),
+        });
+      }
+
+      return {
+        title: category,
+        count: items.length,
+        data: rows,
+      };
+    }).filter((section): section is SellerCatalogSection => section !== null);
+  }, [filteredProducts]);
 
   // Penanda apakah pencarian atau filter kategori sedang aktif
   const isFiltering =
@@ -275,15 +314,50 @@ export default function KatalogPenjualScreen() {
         onProfilePress={() => router.navigate('/(penjual)/akun')}
       />
 
-      <FlatList
-        data={filteredProducts}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
+      <SectionList
+        sections={loading ? [] : groupedSections}
+        keyExtractor={(row) => row.key}
+        stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={renderListHeader}
         ListEmptyComponent={renderEmptyState}
-        columnWrapperStyle={styles.gridRow}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionCountBadge}>
+              <Text style={styles.sectionCountText}>
+                {section.count} barang
+              </Text>
+            </View>
+          </View>
+        )}
+        renderItem={({ item: row }) => (
+          <View style={styles.gridRow}>
+            {row.items.map((item) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.gridItem,
+                  row.items.length === 1 && styles.gridItemSingle,
+                ]}
+              >
+                <BarangCard
+                  namaBarang={item.nama_barang}
+                  deskripsi={item.deskripsi}
+                  harga={item.harga}
+                  stok={item.stok}
+                  fotoUrl={item.foto_url}
+                  kategori={item.kategori}
+                  kondisi={item.kondisi}
+                  ukuran={item.ukuran}
+                  alamatToko={profile?.alamat_toko}
+                  onPress={() => handleOpenDetail(item.id)}
+                />
+              </View>
+            ))}
+          </View>
+        )}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -293,32 +367,6 @@ export default function KatalogPenjualScreen() {
             colors={[colors.primary]}
           />
         }
-        renderItem={({ item, index }) => {
-          // Pastikan kartu terakhir yang berdiri sendiri tetap setengah lebar grid (tidak melebar penuh)
-          const isSingleLastItem =
-            filteredProducts.length % 2 === 1 &&
-            index === filteredProducts.length - 1;
-
-          return (
-            <View
-              style={[
-                styles.gridItem,
-                isSingleLastItem && styles.gridItemSingle,
-              ]}
-            >
-              <BarangCard
-                namaBarang={item.nama_barang}
-                harga={item.harga}
-                stok={item.stok}
-                fotoUrl={item.foto_url}
-                kategori={item.kategori}
-                kondisi={item.kondisi}
-                ukuran={item.ukuran}
-                onPress={() => handleOpenDetail(item.id)}
-              />
-            </View>
-          );
-        }}
       />
     </View>
   );
@@ -333,11 +381,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenMargin,
     paddingTop: spacing.xs,
     paddingBottom: layout.listBottomPadding,
-    gap: layout.gridGutter,
   },
   headerSection: {
     gap: spacing.sm,
-    marginBottom: spacing.xxs,
+    marginBottom: spacing.xs,
   },
   chipRow: {
     gap: spacing.xs,
@@ -352,15 +399,41 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  sectionTitle: {
+    ...typography.sectionTitle,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  sectionCountBadge: {
+    backgroundColor: colors.bgSubtle,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  sectionCountText: {
+    ...typography.label,
+    color: colors.textSecondary,
+  },
   gridRow: {
+    flexDirection: 'row',
     gap: layout.gridGutter,
     alignItems: 'stretch',
+    marginBottom: layout.gridGutter,
   },
   gridItem: {
     flex: 1,
   },
   gridItemSingle: {
-    maxWidth: '48.5%',
+    flex: 0,
+    width: '48.5%',
   },
   errorBanner: {
     flexDirection: 'row',

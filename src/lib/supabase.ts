@@ -19,6 +19,96 @@ export const isSupabaseConfigured =
 const safeSupabaseUrl = supabaseUrl || 'https://placeholder.supabase.co';
 const safeSupabaseAnonKey = supabaseAnonKey || 'placeholder-anon-key';
 
+// Bentuk error dari Supabase (PostgREST maupun Storage) yang membawa kode & detail tambahan
+interface SupabaseErrorLike {
+  message?: string;
+  code?: string;
+  details?: string | null;
+  hint?: string | null;
+  error?: string;
+  statusCode?: string | number;
+}
+
+// Terjemahkan kode/pesan error Supabase menjadi pesan Indonesia yang actionable
+// sekaligus sertakan kode & detail aslinya untuk diagnosis.
+export function describeSupabaseError(
+  error: unknown,
+  fallback: string
+): string {
+  if (!error) {
+    return fallback;
+  }
+
+  const raw: SupabaseErrorLike =
+    typeof error === 'string'
+      ? { message: error }
+      : (error as SupabaseErrorLike);
+
+  const rawMessage =
+    (typeof raw?.message === 'string' && raw.message.trim()) ||
+    (typeof raw?.error === 'string' && raw.error.trim()) ||
+    (error instanceof Error && error.message.trim()) ||
+    '';
+
+  const message = rawMessage || fallback;
+  const lower = message.toLowerCase();
+  const code = raw?.code ? String(raw.code) : '';
+
+  let friendly = message;
+
+  if (
+    code === '42501' ||
+    lower.includes('row-level security') ||
+    lower.includes('permission denied') ||
+    lower.includes('unauthorized') ||
+    lower.includes('new row violates')
+  ) {
+    friendly = `${message} — akses database/storage ditolak. Pastikan akun ber-role penjual (baris profiles.role = 'penjual') dan policy/GRANT dari supabase/schema.sql sudah diterapkan.`;
+  } else if (code === '23503' || lower.includes('violates foreign key')) {
+    friendly = `${message} — profil penjual belum tersimpan di tabel public.profiles. Keluar lalu masuk kembali, atau jalankan sinkronisasi profil di SQL Editor.`;
+  } else if (code === '23514' || lower.includes('violates check constraint')) {
+    friendly = `${message} — data barang melanggar aturan validasi database (mis. harga > 0, stok >= 0, kategori/kondisi harus sesuai pilihan).`;
+  } else if (
+    code === 'PGRST204' ||
+    code === '42703' ||
+    lower.includes('schema cache') ||
+    lower.includes('could not find the') ||
+    lower.includes('does not exist')
+  ) {
+    friendly = `${message} — struktur tabel database belum sesuai schema.sql. Jalankan ulang supabase/schema.sql di SQL Editor Supabase lalu muat ulang aplikasi.`;
+  } else if (lower.includes('bucket not found')) {
+    friendly = `${message} — bucket product-images belum dibuat di Supabase Storage. Jalankan supabase/schema.sql.`;
+  } else if (
+    lower.includes('maximum allowed size') ||
+    lower.includes('payload too large') ||
+    lower.includes('file size')
+  ) {
+    friendly = `${message} — ukuran foto melebihi batas bucket 5 MB. Gunakan foto yang lebih kecil.`;
+  } else if (
+    lower.includes('mime type') ||
+    lower.includes('invalid_mime_type')
+  ) {
+    friendly = `${message} — format foto ditolak bucket. Gunakan JPG, PNG, atau WEBP.`;
+  } else if (
+    lower.includes('failed to fetch') ||
+    lower.includes('network request failed')
+  ) {
+    friendly = 'Koneksi internet bermasalah saat menghubungi Supabase. Periksa jaringan lalu coba lagi.';
+  }
+
+  const metaParts: string[] = [];
+  if (code) metaParts.push(`kode ${code}`);
+  if (raw?.statusCode !== undefined && raw.statusCode !== null) {
+    metaParts.push(`status ${raw.statusCode}`);
+  }
+  if (raw?.details) metaParts.push(`detail ${raw.details}`);
+  if (raw?.hint) metaParts.push(`saran ${raw.hint}`);
+
+  return metaParts.length > 0
+    ? `${friendly} [${metaParts.join('; ')}]`
+    : friendly;
+}
+
 // Nama bucket Supabase Storage tempat foto barang hasil kamera disimpan
 export const PRODUCT_IMAGES_BUCKET = 'product-images';
 

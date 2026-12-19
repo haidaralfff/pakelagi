@@ -75,9 +75,12 @@ export default function PenjualTabsLayout() {
       <Tabs.Screen name="pesanan" options={{ title: 'Pesanan' }} />
       <Tabs.Screen name="akun" options={{ title: 'Akun' }} />
 
-      {/* Rute pendukung Penjual (tidak ditampilkan sebagai item tab) */}
-      <Tabs.Screen name="produk-form" options={{ href: null }} />
-      <Tabs.Screen name="produk/[id]" options={{ href: null }} />
+      {/* Rute pendukung Penjual (bukan item tab).
+          Jangan memakai href: null di sini: pada Expo Router 58 rute ber-href null dianggap tab
+          tersembunyi dan otomatis dialihkan kembali ke tab awal (katalog). Tab bar sudah
+          disembunyikan lewat VISIBLE_TAB_BAR_ROUTES pada tabBar kustom di atas. */}
+      <Tabs.Screen name="produk-form" options={{ title: 'Form Barang' }} />
+      <Tabs.Screen name="produk/[id]" options={{ title: 'Detail Barang' }} />
     </Tabs>
   );
 }

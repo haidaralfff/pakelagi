@@ -4,6 +4,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, {
   useCallback,
@@ -14,6 +15,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -29,10 +31,17 @@ import { Button, FilterChip, InputField } from '@/components';
 import { useAuth } from '@/context/AuthContext';
 import {
   clearCapturedPhotoUri,
-  getCapturedPhotoUri,
+  getCapturedPhoto,
+  getCapturedPhotoMimeType,
+  restoreCapturedPhoto,
+  saveCapturedPhotoUri,
 } from '@/lib/camera';
 import { removeProductImage, uploadProductImage } from '@/lib/storage';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  describeSupabaseError,
+  isSupabaseConfigured,
+  supabase,
+} from '@/lib/supabase';
 import {
   validateProductForm,
   type ProductFormErrors,
@@ -54,6 +63,17 @@ function getSingleParam(value: string | string[] | undefined): string {
   return value ?? '';
 }
 
+// Tampilkan dialog error ke penjual; React Native Web belum mengimplementasikan Alert.alert
+function showAlert(title: string, message: string): void {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+      window.alert(`${title}\n\n${message}`);
+    }
+    return;
+  }
+  Alert.alert(title, message);
+}
+
 export default function ProdukFormScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -72,15 +92,27 @@ export default function ProdukFormScreen() {
   const mode = getSingleParam(params.mode) === 'edit' ? 'edit' : 'create';
   const editId = getSingleParam(params.editId);
   const captureId = getSingleParam(params.captureId);
-  // Prioritaskan URI asli dari memori store agar path file iOS tidak rusak oleh URL decoding
+  // Ambil nilai foto awal dari memori store (jika ada) agar pratinjau langsung tampil di render pertama
+  const initialStoredPhoto = captureId ? getCapturedPhoto(captureId) : null;
   const incomingPhotoUri =
-    getCapturedPhotoUri(captureId) || getSingleParam(params.photoUri);
+    initialStoredPhoto?.uri || getSingleParam(params.photoUri);
+  const incomingPhotoMimeType =
+    initialStoredPhoto?.mimeType || getCapturedPhotoMimeType(captureId);
   const isRetakeReturn = getSingleParam(params.retake) === '1';
   const captureTs = getSingleParam(params.captureTs);
   const isEditMode = mode === 'edit' && Boolean(editId);
 
-  // State foto baru dari kamera dan foto lama dari database (khusus mode Edit)
-  const [newPhotoUri, setNewPhotoUri] = useState('');
+  // State foto baru dari kamera/galeri dan foto lama dari database (khusus mode Edit)
+  const [newPhotoUri, setNewPhotoUri] = useState(() => incomingPhotoUri);
+  const [newPhotoBase64, setNewPhotoBase64] = useState<string | null>(
+    () => (initialStoredPhoto as { base64?: string | null } | null)?.base64 ?? null
+  );
+  const [newPhotoMimeType, setNewPhotoMimeType] = useState<string | null>(
+    () => incomingPhotoMimeType
+  
+  );
+  const [activeCaptureId, setActiveCaptureId] = useState(captureId);
+  const [pickingGallery, setPickingGallery] = useState(false);
   const [existingFotoUrl, setExistingFotoUrl] = useState('');
   const [existingStoragePath, setExistingStoragePath] = useState<string | null>(
     null
@@ -103,9 +135,12 @@ export default function ProdukFormScreen() {
   const [submitStage, setSubmitStage] = useState('');
   const [fieldErrors, setFieldErrors] = useState<ProductFormErrors>({});
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [needsStoreAddress, setNeedsStoreAddress] = useState(false);
 
   // Catat kunci sesi navigasi terakhir agar data yang sedang diketik tidak tertimpa ulang
   const lastHandledEventRef = useRef<string>('');
+  // Catat produk edit yang sudah dimuat agar retake foto tidak menimpa isian yang sedang diedit
+  const loadedEditIdRef = useRef<string>('');
 
   // Muat data barang lama dari Supabase ketika masuk dalam mode Edit
   const loadProductForEdit = useCallback(
@@ -150,9 +185,15 @@ export default function ProdukFormScreen() {
         setDeskripsi(product.deskripsi ?? '');
         setExistingFotoUrl(product.foto_url);
         setExistingStoragePath(product.storage_path ?? null);
-        setNewPhotoUri('');
-      } catch {
-        setLoadError('Gagal memuat data barang untuk diedit. Coba lagi.');
+        loadedEditIdRef.current = product.id;
+      } catch (err) {
+        console.error('[produk-form] Gagal memuat data barang:', err);
+        setLoadError(
+          describeSupabaseError(
+            err,
+            'Gagal memuat data barang untuk diedit. Coba lagi.'
+          )
+        );
       } finally {
         setLoadingProduct(false);
       }
@@ -160,9 +201,54 @@ export default function ProdukFormScreen() {
     [user?.id]
   );
 
+  // Pulihkan foto dari AsyncStorage bila store memori kosong (mis. JS runtime Expo Go sempat dimuat ulang)
+  useEffect(() => {
+    if (!captureId || getCapturedPhoto(captureId)?.uri) {
+      return;
+    }
+
+    let cancelled = false;
+
+    restoreCapturedPhoto(captureId)
+      .then((photo) => {
+        if (cancelled) {
+          return;
+        }
+        if (photo?.uri) {
+          setNewPhotoUri((prev) => prev || photo.uri);
+          setNewPhotoMimeType((prev) => prev ?? photo.mimeType);
+          setFieldErrors((prev) =>
+            prev.fotoUri ? { ...prev, fotoUri: undefined } : prev
+          );
+          setSummaryError(null);
+        } else {
+          console.warn(
+            '[produk-form] Data foto sementara tidak ditemukan untuk captureId:',
+            captureId
+          );
+          setSummaryError(
+            (prev) =>
+              prev ??
+              'Data foto sementara tidak ditemukan. Silakan pilih ulang foto dari kamera atau galeri.'
+          );
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('[produk-form] Gagal memulihkan foto:', err);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [captureId]);
+
   // Sinkronkan state form setiap kali parameter navigasi berubah (buat baru, foto ulang, atau edit)
   useEffect(() => {
-    const eventKey = `${mode}|${editId}|${incomingPhotoUri}|${isRetakeReturn}|${captureTs}`;
+    const eventKey = `${mode}|${editId}|${
+      isRetakeReturn ? 'retake' : 'open'
+    }|${captureId || captureTs || incomingPhotoUri}`;
     if (lastHandledEventRef.current === eventKey) {
       return;
     }
@@ -170,22 +256,41 @@ export default function ProdukFormScreen() {
 
     // Jika kembali dari kamera lewat tombol "Foto Ulang", cukup perbarui foto tanpa menghapus isian teks
     if (isRetakeReturn) {
+      if (captureId) {
+        setActiveCaptureId(captureId);
+      }
       if (incomingPhotoUri) {
         setNewPhotoUri(incomingPhotoUri);
+        setNewPhotoMimeType(incomingPhotoMimeType);
         setFieldErrors((prev) => ({ ...prev, fotoUri: undefined }));
         setSummaryError(null);
+      }
+      // Saat retake dilakukan di mode Edit, pastikan data produk tetap dimuat (mis. instance layar baru)
+      if (isEditMode && loadedEditIdRef.current !== editId) {
+        loadProductForEdit(editId);
       }
       return;
     }
 
     // Jika masuk mode Edit dari halaman Detail Barang, muat data produk yang sudah ada
     if (isEditMode) {
+      if (captureId) {
+        setActiveCaptureId(captureId);
+      }
+      setNewPhotoUri(incomingPhotoUri);
+      setNewPhotoMimeType(incomingPhotoMimeType);
+      setExistingFotoUrl('');
+      setExistingStoragePath(null);
       loadProductForEdit(editId);
       return;
     }
 
-    // Mode Tambah Barang baru dari alur Kamera -> Pratinjau Foto
+    // Mode Tambah Barang baru dari alur Kamera/Galeri -> Pratinjau Foto
+    if (captureId) {
+      setActiveCaptureId(captureId);
+    }
     setNewPhotoUri(incomingPhotoUri);
+    setNewPhotoMimeType(incomingPhotoMimeType);
     setExistingFotoUrl('');
     setExistingStoragePath(null);
     setNamaBarang('');
@@ -202,8 +307,10 @@ export default function ProdukFormScreen() {
     mode,
     editId,
     incomingPhotoUri,
+    incomingPhotoMimeType,
     isRetakeReturn,
     captureTs,
+    captureId,
     isEditMode,
     loadProductForEdit,
   ]);
@@ -231,6 +338,61 @@ export default function ProdukFormScreen() {
     });
   };
 
+  // Pilih foto barang langsung dari galeri HP untuk menggantikan / mengisi foto form
+  const handlePickFromGallery = async () => {
+    if (submitting || pickingGallery) {
+      return;
+    }
+
+    setPickingGallery(true);
+    setSummaryError(null);
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.7,
+        base64: true,
+        selectionLimit: 1,
+      });
+
+      if (result.canceled) {
+        return;
+      }
+
+      const asset = result.assets?.[0];
+      if (!asset?.uri) {
+        setSummaryError(
+          'Foto tidak berhasil dibaca dari galeri. Silakan pilih foto lain.'
+        );
+        return;
+      }
+
+      // Simpan juga ke store (memori + AsyncStorage) agar foto baru tahan reset/remount
+      const newCaptureId = await saveCapturedPhotoUri(
+        asset.uri,
+        asset.mimeType ?? null
+      );
+
+      setActiveCaptureId(newCaptureId);
+      setNewPhotoUri(asset.uri);
+      setNewPhotoMimeType(asset.mimeType ?? null);
+      setNewPhotoBase64(asset.base64 ?? null);
+      setFieldErrors((prev) => ({ ...prev, fotoUri: undefined }));
+  
+    } catch (err) {
+      console.error('[produk-form] Gagal memilih foto dari galeri:', err);
+      const message = `Gagal membuka atau membaca galeri: ${describeSupabaseError(
+        err,
+        'Periksa izin akses foto lalu coba lagi.'
+      )}`;
+      setSummaryError(message);
+      showAlert('Gagal Membaca Galeri', message);
+    } finally {
+      setPickingGallery(false);
+    }
+  };
+
   // Kembali ke halaman sebelumnya (Detail Barang saat Edit, atau Katalog saat Tambah)
   const handleBack = () => {
     if (isEditMode) {
@@ -245,7 +407,7 @@ export default function ProdukFormScreen() {
 
   // Validasi formulir, unggah foto ke Storage jika ada foto baru, lalu simpan ke public.products
   const handleSubmit = async () => {
-    if (submitting) {
+    if (submitting || pickingGallery) {
       return;
     }
 
@@ -271,38 +433,124 @@ export default function ProdukFormScreen() {
     }
 
     if (!user?.id || !isSupabaseConfigured) {
-      setSummaryError(
-        'Sesi penjual atau konfigurasi Supabase belum siap. Silakan coba lagi.'
-      );
+      const message =
+        'Sesi penjual atau konfigurasi Supabase belum siap. Silakan coba lagi.';
+      console.error('[produk-form] Tidak dapat menyimpan barang:', {
+        hasUser: Boolean(user?.id),
+        isSupabaseConfigured,
+      });
+      setSummaryError(message);
+      showAlert('Sesi Belum Siap', message);
       return;
     }
 
     setFieldErrors({});
     setSummaryError(null);
+    setNeedsStoreAddress(false);
     setSubmitting(true);
 
     let uploadedStoragePath: string | null = null;
+    let currentStage: 'profile' | 'upload' | 'save' = 'profile';
 
     try {
+      // Pastikan profil penjual ada dan akun tidak dinonaktifkan dari kemampuan menjual.
+      // select('*') membuat pengecekan tetap jalan meskipun kolom baru belum dimigrasikan.
+      setSubmitStage('Memeriksa profil penjual...');
+      const { data: profileRow, error: profileLookupError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profileLookupError) {
+        throw profileLookupError;
+      }
+
+      let sellerProfile = profileRow as Record<string, unknown> | null;
+
+      if (!sellerProfile) {
+        // Buat profil minimal (tanpa kolom opsional) agar akun lama tetap bisa menyimpan barang
+        const metadata = user.user_metadata ?? {};
+        const metadataRole =
+          metadata.role === 'penjual' || metadata.role === 'pembeli'
+            ? metadata.role
+            : 'pembeli';
+        const rawNama =
+          typeof metadata.nama === 'string' ? metadata.nama.trim() : '';
+        const email = user.email ?? '';
+        const nama =
+          rawNama || (email ? email.split('@')[0] : 'Pengguna PakeLagi');
+        const rawNoHp =
+          typeof metadata.no_hp === 'string' ? metadata.no_hp.trim() : '';
+
+        const { data: createdProfile, error: createProfileError } =
+          await supabase
+            .from('profiles')
+            .insert({
+              id: user.id,
+              nama,
+              email,
+              role: metadataRole,
+              no_hp: rawNoHp || null,
+            })
+            .select('*')
+            .single();
+
+        if (createProfileError) {
+          throw createProfileError;
+        }
+
+        sellerProfile = createdProfile as Record<string, unknown> | null;
+      }
+
+      if (sellerProfile?.can_sell === false) {
+        throw new Error(
+          'Akun ini belum memiliki izin menjual (can_sell nonaktif). Periksa profil akun Anda di menu Akun.'
+        );
+      }
+
+      // Alamat toko kosong tidak boleh memblokir simpan barang: tampilkan CTA pelengkap, lalu lanjutkan
+      const storeAddress =
+        typeof sellerProfile?.alamat_toko === 'string'
+          ? sellerProfile.alamat_toko.trim()
+          : '';
+      if (!storeAddress) {
+        setNeedsStoreAddress(true);
+        console.warn(
+          '[produk-form] Alamat toko masih kosong; proses simpan barang tetap dilanjutkan.'
+        );
+      }
+
+      currentStage = 'upload';
       let finalFotoUrl = existingFotoUrl;
       let finalStoragePath = existingStoragePath;
 
-      // Unggah foto baru ke bucket product-images dengan path <user.id>/<timestamp>.jpg
-      if (newPhotoUri) {
+      // Unggah foto baru ke bucket product-images dengan path <user.id>/<timestamp>-<acak>.<ext>
+     if (newPhotoUri) {
         setSubmitStage('Mengunggah foto barang...');
-        const uploaded = await uploadProductImage(user.id, newPhotoUri);
+        const stored = activeCaptureId ? getCapturedPhoto(activeCaptureId) : null;
+        const fallbackBase64 =
+          newPhotoBase64 ??
+          (stored as { base64?: string | null } | null)?.base64 ??
+          null;
+
+        const uploaded = await uploadProductImage(
+          user.id,
+          newPhotoUri,
+          newPhotoMimeType,
+          fallbackBase64
+        );
         finalFotoUrl = uploaded.publicUrl;
         finalStoragePath = uploaded.storagePath;
         uploadedStoragePath = uploaded.storagePath;
       }
 
-      setSubmitStage(
-        isEditMode ? 'Menyimpan perubahan...' : 'Menyimpan barang ke katalog...'
-      );
+      currentStage = 'save';
 
       if (isEditMode) {
-        // Perbarui data barang milik penjual di tabel public.products
-        const { error: updateError } = await supabase
+        setSubmitStage('Menyimpan perubahan...');
+        // Perbarui data barang milik penjual lalu verifikasi baris benar-benar berubah
+        const { data: updatedProduct, error: updateError } = await supabase
           .from('products')
           .update({
             nama_barang: validation.parsed.nama_barang,
@@ -316,11 +564,17 @@ export default function ProdukFormScreen() {
             deskripsi: validation.parsed.deskripsi,
           })
           .eq('id', editId)
-          .eq('seller_id', user.id);
+          .eq('seller_id', user.id)
+          .select('id')
+          .maybeSingle();
 
         if (updateError) {
+          throw updateError;
+        }
+
+        if (!updatedProduct?.id) {
           throw new Error(
-            updateError.message || 'Gagal memperbarui data barang.'
+            'Gagal simpan perubahan produk: data barang tidak ditemukan atau bukan milik akun penjual ini (kemungkinan diblokir RLS).'
           );
         }
 
@@ -333,7 +587,7 @@ export default function ProdukFormScreen() {
           await removeProductImage(existingStoragePath);
         }
 
-        clearCapturedPhotoUri(captureId);
+        await clearCapturedPhotoUri(activeCaptureId);
 
         router.replace({
           pathname: '/(penjual)/produk/[id]',
@@ -342,40 +596,69 @@ export default function ProdukFormScreen() {
         return;
       }
 
-      // Simpan barang baru ke tabel public.products
-      const { error: insertError } = await supabase.from('products').insert({
-        seller_id: user.id,
-        nama_barang: validation.parsed.nama_barang,
-        kategori: validation.parsed.kategori,
-        kondisi: validation.parsed.kondisi,
-        ukuran: validation.parsed.ukuran,
-        harga: validation.parsed.harga,
-        stok: validation.parsed.stok,
-        foto_url: finalFotoUrl,
-        storage_path: finalStoragePath,
-        deskripsi: validation.parsed.deskripsi,
-      });
+      // Simpan barang baru ke tabel public.products lalu pastikan baris benar-benar tersimpan
+      setSubmitStage('Menyimpan barang ke katalog...');
+      const { data: insertedProduct, error: insertError } = await supabase
+        .from('products')
+        .insert({
+          seller_id: user.id,
+          nama_barang: validation.parsed.nama_barang,
+          kategori: validation.parsed.kategori,
+          kondisi: validation.parsed.kondisi,
+          ukuran: validation.parsed.ukuran,
+          harga: validation.parsed.harga,
+          stok: validation.parsed.stok,
+          foto_url: finalFotoUrl,
+          storage_path: finalStoragePath,
+          deskripsi: validation.parsed.deskripsi,
+        })
+        .select('id')
+        .single();
 
       if (insertError) {
+        throw insertError;
+      }
+
+      if (!insertedProduct?.id) {
         throw new Error(
-          insertError.message || 'Gagal menyimpan barang baru ke katalog.'
+          'Gagal simpan produk: database tidak mengembalikan data produk yang baru dibuat.'
         );
       }
 
-      clearCapturedPhotoUri(captureId);
+      await clearCapturedPhotoUri(activeCaptureId);
       router.replace('/(penjual)/katalog');
     } catch (err) {
-      // Jika penyimpanan database gagal setelah foto baru terunggah, hapus file yatim di Storage
+      // Jika penyimpanan database gagal setelah foto baru terunggah, hapus file yatim di Storage.
+      // State foto lokal (newPhotoUri) sengaja TIDAK di-reset agar penjual bisa mencoba lagi.
       if (uploadedStoragePath) {
         await removeProductImage(uploadedStoragePath);
       }
 
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Terjadi kendala saat menyimpan barang. Silakan coba lagi.';
+      const fallbackMessage =
+        currentStage === 'profile'
+          ? 'Gagal memeriksa profil penjual. Silakan coba lagi.'
+          : currentStage === 'upload'
+            ? 'Gagal unggah foto. Silakan coba lagi.'
+            : 'Gagal simpan produk. Silakan coba lagi.';
+      const message = describeSupabaseError(err, fallbackMessage);
+      const errorTitle =
+        currentStage === 'profile'
+          ? 'Gagal Memeriksa Profil Penjual'
+          : currentStage === 'upload'
+            ? 'Gagal Mengunggah Foto'
+            : isEditMode
+              ? 'Gagal Menyimpan Perubahan'
+              : 'Gagal Menyimpan Barang';
+
+      console.error(`[produk-form] ${errorTitle}:`, {
+        stage: currentStage,
+        friendlyMessage: message,
+        error: err,
+      });
+
       setSummaryError(message);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
+      showAlert(errorTitle, message);
     } finally {
       setSubmitting(false);
       setSubmitStage('');
@@ -454,6 +737,17 @@ export default function ProdukFormScreen() {
               </View>
             ) : null}
 
+            {/* Pintasan ke Akun untuk melengkapi alamat toko bila belum diisi */}
+            {needsStoreAddress ? (
+              <Button
+                label="Lengkapi Alamat Toko di Akun"
+                variant="outlined"
+                leftIcon="storefront-outline"
+                onPress={() => router.replace('/(penjual)/akun')}
+                fullWidth
+              />
+            ) : null}
+
             {/* Bagian pratinjau foto barang + tombol Foto Ulang lewat kamera real-time */}
             <View style={styles.sectionBlock}>
               <Text
@@ -517,17 +811,31 @@ export default function ProdukFormScreen() {
                         ? 'Foto baru siap diunggah'
                         : existingFotoUrl
                           ? 'Menggunakan foto saat ini'
-                          : 'Ambil foto asli dari kamera HP'}
+                          : 'Ambil dari kamera atau galeri HP'}
                     </Text>
                   </View>
 
-                  <Button
-                    label={previewPhotoUri ? 'Foto Ulang' : 'Buka Kamera'}
-                    variant="outlined"
-                    leftIcon="camera-outline"
-                    onPress={handleRetakePhoto}
-                    disabled={submitting}
-                  />
+                  <View style={styles.photoActionRow}>
+                    <Button
+                      label={
+                        previewPhotoUri ? 'Foto Ulang' : 'Buka Kamera'
+                      }
+                      variant="outlined"
+                      leftIcon="camera-outline"
+                      onPress={handleRetakePhoto}
+                      disabled={submitting || pickingGallery}
+                      style={styles.photoActionButton}
+                    />
+                    <Button
+                      label="Galeri"
+                      variant="outlined"
+                      leftIcon="images-outline"
+                      onPress={handlePickFromGallery}
+                      loading={pickingGallery}
+                      disabled={submitting}
+                      style={styles.photoActionButton}
+                    />
+                  </View>
                 </View>
               </View>
 
@@ -858,6 +1166,15 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     flex: 1,
+  },
+  photoActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  photoActionButton: {
+    flex: 1,
+    paddingHorizontal: spacing.sm,
   },
   chipWrap: {
     flexDirection: 'row',

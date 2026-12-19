@@ -25,6 +25,8 @@ export type ProductCondition = 'Seperti Baru' | 'Baik' | 'Layak Pakai';
 export interface BarangCardProps {
   // Nama barang preloved (ditampilkan maksimal 2 baris)
   namaBarang: string;
+  // Deskripsi singkat / catatan kondisi dari penjual (ditampilkan maksimal 2 baris)
+  deskripsi?: string | null;
   // Harga barang dalam satuan Rupiah (angka bulat positif)
   harga: number;
   // Sisa stok barang (0 = habis, 1 = stok terbatas terakota, >1 = netral)
@@ -37,6 +39,8 @@ export interface BarangCardProps {
   kondisi?: ProductCondition | string;
   // Metadata opsional ukuran barang (misal: "M", "41", "All Size")
   ukuran?: string;
+  // Alamat toko penjual yang ditampilkan di bagian bawah kartu
+  alamatToko?: string | null;
   // Fungsi saat kartu ditekan untuk membuka halaman detail barang
   onPress?: () => void;
   // Gaya tambahan untuk mengatur lebar/margin pada grid 2 kolom
@@ -45,12 +49,14 @@ export interface BarangCardProps {
 
 export function BarangCard({
   namaBarang,
+  deskripsi,
   harga,
   stok,
   fotoUrl,
   kategori,
   kondisi,
   ukuran,
+  alamatToko,
   onPress,
   style,
 }: BarangCardProps) {
@@ -76,6 +82,8 @@ export function BarangCard({
 
   // Gabungkan info kondisi & ukuran bila diberikan agar pembeli cepat memindai
   const metaParts = [kondisi, ukuran].filter(Boolean).join(' · ');
+  const trimmedDeskripsi = deskripsi?.trim() ?? '';
+  const trimmedAlamat = alamatToko?.trim() ?? '';
 
   return (
     <Pressable
@@ -124,6 +132,12 @@ export function BarangCard({
           {namaBarang}
         </Text>
 
+        {trimmedDeskripsi ? (
+          <Text numberOfLines={2} style={styles.descriptionText}>
+            {trimmedDeskripsi}
+          </Text>
+        ) : null}
+
         <Text numberOfLines={1} style={styles.price}>
           {formatRupiah(harga)}
         </Text>
@@ -132,6 +146,19 @@ export function BarangCard({
           <Text numberOfLines={1} style={styles.metaText}>
             {metaParts}
           </Text>
+        ) : null}
+
+        {trimmedAlamat ? (
+          <View style={styles.addressRow}>
+            <Ionicons
+              name="location-outline"
+              size={13}
+              color={colors.textSecondary}
+            />
+            <Text numberOfLines={2} style={styles.addressText}>
+              {trimmedAlamat}
+            </Text>
+          </View>
         ) : null}
 
         <View style={[styles.stockBadge, { backgroundColor: stockBadge.bg }]}>
@@ -202,6 +229,11 @@ const styles = StyleSheet.create({
     ...typography.cardTitle,
     color: colors.textPrimary,
   },
+  descriptionText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    lineHeight: 17,
+  },
   price: {
     ...typography.cardPrice,
     color: colors.textPrimary,
@@ -209,6 +241,17 @@ const styles = StyleSheet.create({
   metaText: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  addressText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    flex: 1,
+    lineHeight: 16,
   },
   stockBadge: {
     alignSelf: 'flex-start',

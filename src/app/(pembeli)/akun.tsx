@@ -1,7 +1,9 @@
 // Layar Akun Pembeli (B06_Akun_Pembeli) sesuai rancangan DESIGN.md.
-// Menampilkan badge peran Pembeli, nama lengkap, email, nomor HP opsional, dan tombol Keluar Akun.
+// Menampilkan badge peran Pembeli, nama lengkap, email, nomor HP opsional,
+// tombol pindah ke Mode Penjual (satu akun dua peran), dan tombol Keluar Akun.
 
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
@@ -18,12 +20,22 @@ import { useAuth } from '@/context/AuthContext';
 import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
 
 export default function AkunPembeliScreen() {
-  const { user, profile, signOut, refreshProfile } = useAuth();
+  const router = useRouter();
+  const {
+    user,
+    profile,
+    signOut,
+    refreshProfile,
+    switchMode,
+    canSell,
+  } = useAuth();
 
-  // State refresh profil, proses keluar akun, dan pesan error
+  // State refresh profil, proses keluar akun, pindah mode, dan pesan error
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [signingOut, setSigningOut] = useState<boolean>(false);
+  const [switchingMode, setSwitchingMode] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  
 
   // Tarik layar ke bawah untuk memuat ulang profil terbaru dari database
   const handleRefresh = useCallback(async () => {
@@ -32,6 +44,17 @@ export default function AkunPembeliScreen() {
     await refreshProfile();
     setRefreshing(false);
   }, [refreshProfile]);
+
+  // Pindah ke tampilan Penjual pada akun yang sama
+  const handleSwitchToSeller = async () => {
+    if (switchingMode) {
+      return;
+    }
+    setSwitchingMode(true);
+    await switchMode('penjual');
+    setSwitchingMode(false);
+    router.replace('/(penjual)/katalog');
+  };
 
   // Jalankan proses keluar akun dari Supabase Auth
   const executeSignOut = async () => {
@@ -60,7 +83,7 @@ export default function AkunPembeliScreen() {
 
     Alert.alert(
       'Keluar Akun',
-      'Anda yakin ingin keluar dari akun pembeli ini?',
+      'Anda yakin ingin keluar dari akun ini?',
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -76,6 +99,7 @@ export default function AkunPembeliScreen() {
 
   const displayName = profile?.nama || 'Pembeli PakeLagi';
   const displayEmail = profile?.email || user?.email || '-';
+  
 
   return (
     <View style={styles.screen}>
@@ -118,7 +142,45 @@ export default function AkunPembeliScreen() {
               <Text style={styles.phoneText}>{profile.no_hp}</Text>
             </View>
           ) : null}
+
+          {profile?.alamat_toko ? (
+            <View style={styles.addressRow}>
+              <Ionicons
+                name="location-outline"
+                size={16}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.addressText}>{profile.alamat_toko}</Text>
+            </View>
+          ) : null}
         </View>
+
+        {/* Kartu pindah ke Mode Penjual untuk akun dua peran */}
+        {canSell ? (
+          <View style={styles.modeCard}>
+            <View style={styles.modeHeader}>
+              <Ionicons
+                name="storefront-outline"
+                size={20}
+                color={colors.primary}
+              />
+              <Text style={styles.modeTitle}>Jual Barang di Mode Penjual</Text>
+            </View>
+            <Text style={styles.modeDescription}>
+              Akun ini juga dapat dipakai berjualan barang preloved. Pindah ke
+              Mode Penjual untuk memotret barang, mengatur profil toko, dan
+              menerima pesanan.
+            </Text>
+            <Button
+              label="Mode Penjual"
+              variant="outlined"
+              leftIcon="storefront-outline"
+              onPress={handleSwitchToSeller}
+              loading={switchingMode}
+              fullWidth
+            />
+          </View>
+        ) : null}
 
         {/* Pesan error apabila proses keluar akun gagal */}
         {errorMessage ? (
@@ -193,6 +255,40 @@ const styles = StyleSheet.create({
   },
   phoneText: {
     ...typography.caption,
+    color: colors.textSecondary,
+  },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 2,
+  },
+  addressText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    flex: 1,
+    lineHeight: 18,
+  },
+  modeCard: {
+    backgroundColor: colors.bgCard,
+    borderWidth: 1,
+    borderColor: colors.borderDivider,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  modeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  modeTitle: {
+    ...typography.cardTitle,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  modeDescription: {
+    ...typography.body,
     color: colors.textSecondary,
   },
   errorBanner: {

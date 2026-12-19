@@ -37,6 +37,7 @@ export interface SellerSummary {
   id: string;
   nama: string;
   no_hp: string | null;
+  alamat_toko: string | null;
 }
 
 // Struktur produk untuk katalog dan detail pembeli (dilengkapi info profil penjual)

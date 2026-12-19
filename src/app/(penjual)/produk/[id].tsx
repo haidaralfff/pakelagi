@@ -44,7 +44,7 @@ function getSingleParam(value: string | string[] | undefined): string {
 export default function DetailBarangPenjualScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const productId = getSingleParam(params.id);
 
@@ -370,6 +370,16 @@ export default function DetailBarangPenjualScreen() {
                   {product.deskripsi?.trim()
                     ? product.deskripsi.trim()
                     : 'Tidak ada catatan tambahan untuk kondisi fisik barang ini.'}
+                </Text>
+              </View>
+
+              {/* Kartu alamat toko yang tampil di katalog pembeli */}
+              <View style={styles.infoCard}>
+                <Text style={styles.sectionHeading}>Alamat Toko</Text>
+                <Text style={styles.descriptionText}>
+                  {profile?.alamat_toko?.trim()
+                    ? profile.alamat_toko.trim()
+                    : 'Alamat toko belum diisi. Lengkapi di menu Akun > Profil Toko agar tampil di katalog pembeli.'}
                 </Text>
               </View>
 

@@ -154,7 +154,8 @@ const CART_SELECT_QUERY = `
     seller:profiles!seller_id (
       id,
       nama,
-      no_hp
+      no_hp,
+      alamat_toko
     )
   )
 `;

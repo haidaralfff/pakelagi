@@ -139,7 +139,8 @@ export default function DetailBarangPembeliScreen() {
             seller:profiles!seller_id (
               id,
               nama,
-              no_hp
+              no_hp,
+              alamat_toko
             )
           `
           )
@@ -512,6 +513,18 @@ export default function DetailBarangPembeliScreen() {
                       ? `Toko Preloved · ${product.seller.no_hp}`
                       : 'Toko Preloved PakeLagi'}
                   </Text>
+                  {product.seller?.alamat_toko ? (
+                    <View style={styles.sellerAddressRow}>
+                      <Ionicons
+                        name="location-outline"
+                        size={14}
+                        color={colors.textSecondary}
+                      />
+                      <Text style={styles.sellerAddressText}>
+                        {product.seller.alamat_toko}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
@@ -822,6 +835,18 @@ const styles = StyleSheet.create({
   sellerSubtitle: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  sellerAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+    marginTop: 2,
+  },
+  sellerAddressText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    flex: 1,
+    lineHeight: 17,
   },
   infoCard: {
     backgroundColor: colors.bgCard,

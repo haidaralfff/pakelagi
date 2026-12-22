@@ -12,9 +12,10 @@
 -- Trigger otomatis akan mengisi tabel public.profiles dari metadata tersebut.
 -- Model akun saat ini: satu akun dapat memiliki can_sell = true dan
 -- can_buy = true sekaligus (dual-role). Role awal hanya tampilan awal;
--- izin dibaca dari can_sell / can_buy. File ini adalah skema kanonis untuk
--- instalasi baru; `migrasi_dua_peran_katalog.sql` adalah acuan yang sama
--- untuk database yang sudah terlanjur berjalan.
+-- izin dibaca dari can_sell / can_buy. File ini satu-satunya skema kanonis,
+-- berlaku untuk instalasi baru maupun database lama (termasuk hasil
+-- migrasi dua-peran: kolom alamat_toko/can_sell/can_buy, sinkronisasi
+-- profil dari auth.users, dan bucket product-images sudah termasuk di sini).
 -- ============================================================================
 
 -- Aktifkan ekstensi UUID jika belum aktif (umumnya sudah aktif di Supabase)
@@ -46,6 +47,15 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists alamat_toko text;
 alter table public.profiles add column if not exists can_sell boolean not null default true;
 alter table public.profiles add column if not exists can_buy boolean not null default true;
+
+-- Semua akun lama otomatis bisa menjadi penjual sekaligus pembeli
+-- (hasil gabungan migrasi dua-peran; pada instalasi baru tabel masih kosong
+-- sehingga statement ini tidak mengubah apa pun)
+update public.profiles
+set can_sell = true,
+    can_buy = true
+where can_sell is distinct from true
+   or can_buy is distinct from true;
 
 create index if not exists idx_profiles_role on public.profiles (role);
 

@@ -135,7 +135,7 @@ Skrip `supabase/schema.sql` bersifat *idempotent* (aman dijalankan ulang) dan ot
 - **Row Level Security (RLS)**: pembatasan akses berdasarkan kemampuan akun — `is_penjual()` membaca `profiles.can_sell` dan `is_pembeli()` membaca `profiles.can_buy`, selalu digabungkan dengan kepemilikan (`auth.uid() = seller_id` / `buyer_id`). Satu akun dapat memiliki kedua kemampuan sekaligus. Kolom `profiles.alamat_toko` bersifat **opsional** (boleh `NULL`) dan tidak memblokir penyimpanan barang.
 - **Supabase Storage**: bucket publik `product-images` (maks. 5 MB, format `jpeg`/`png`/`webp`) dengan policy upload/hapus hanya untuk pemilik di foldernya sendiri.
 
-> **Urutan rilis penting:** jalankan `supabase/schema.sql` (instalasi baru) atau `supabase/migrasi_dua_peran_katalog.sql` (database yang sudah ada) di Supabase **sebelum** aplikasi versi terbaru dipakai, karena kode membaca kolom `can_sell`, `can_buy`, dan `alamat_toko`.
+> **Urutan rilis penting:** jalankan `supabase/schema.sql` (satu file untuk instalasi baru maupun database yang sudah ada — migrasi dua-peran sudah termasuk di dalamnya) di Supabase **sebelum** aplikasi versi terbaru dipakai, karena kode membaca kolom `can_sell`, `can_buy`, dan `alamat_toko`.
 
 ---
 

@@ -106,8 +106,8 @@ export default function DetailBarangPenjualScreen() {
   // Muat ulang detail barang saat layar fokus (misalnya sesudah selesai mengedit barang)
   useFocusEffect(
     useCallback(() => {
-      fetchProductDetail({ silent: Boolean(product && product.id === productId) });
-    }, [fetchProductDetail, product, productId])
+      fetchProductDetail({ silent: true });
+    }, [fetchProductDetail])
   );
 
   // Tarik layar ke bawah untuk menyegarkan detail barang
@@ -253,6 +253,7 @@ export default function DetailBarangPenjualScreen() {
             <Button
               label="Kembali ke Katalog"
               variant="outlined"
+              leftIcon="arrow-back-outline"
               onPress={() => router.replace('/(penjual)/katalog')}
               fullWidth
             />
@@ -498,6 +499,7 @@ export default function DetailBarangPenjualScreen() {
               <Button
                 label="Batal"
                 variant="outlined"
+                leftIcon="close-outline"
                 onPress={handleCloseDeleteDialog}
                 disabled={deleting}
                 style={styles.dialogButton}
@@ -505,6 +507,7 @@ export default function DetailBarangPenjualScreen() {
               <Button
                 label="Hapus"
                 variant="destructive"
+                leftIcon="trash-outline"
                 onPress={handleConfirmDelete}
                 loading={deleting}
                 style={styles.dialogButton}
@@ -543,7 +546,7 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.xs,
   },
   headerTitle: {
-    ...typography.sectionTitle,
+    ...typography.topBarTitle,
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',

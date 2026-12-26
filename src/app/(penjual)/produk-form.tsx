@@ -11,6 +11,7 @@ import React, {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ComponentRef,
 } from 'react';
 import {
@@ -61,6 +62,30 @@ function getSingleParam(value: string | string[] | undefined): string {
     return value[0] ?? '';
   }
   return value ?? '';
+}
+
+// Label seksi form dengan ikon kecil agar hierarki visual konsisten di seluruh layar
+function SectionFieldLabel({
+  icon,
+  label,
+  error,
+}: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  error?: string;
+}) {
+  return (
+    <View style={styles.fieldLabelRow}>
+      <Ionicons
+        name={icon}
+        size={14}
+        color={error ? colors.error : colors.textSecondary}
+      />
+      <Text style={[styles.fieldLabel, error && styles.fieldLabelError]}>
+        {label}
+      </Text>
+    </View>
+  );
 }
 
 // Tampilkan dialog error ke penjual; React Native Web belum mengimplementasikan Alert.alert
@@ -503,9 +528,9 @@ export default function ProdukFormScreen() {
         sellerProfile = createdProfile as Record<string, unknown> | null;
       }
 
-      if (sellerProfile?.can_sell === false) {
+      if (sellerProfile?.role !== 'penjual') {
         throw new Error(
-          'Akun ini belum memiliki izin menjual (can_sell nonaktif). Periksa profil akun Anda di menu Akun.'
+          'Akun ini tidak berperan sebagai penjual dan tidak dapat menyimpan barang.'
         );
       }
 
@@ -712,6 +737,7 @@ export default function ProdukFormScreen() {
             <Button
               label="Kembali ke Katalog"
               variant="outlined"
+              leftIcon="arrow-back-outline"
               onPress={() => router.replace('/(penjual)/katalog')}
               fullWidth
             />
@@ -750,14 +776,11 @@ export default function ProdukFormScreen() {
 
             {/* Bagian pratinjau foto barang + tombol Foto Ulang lewat kamera real-time */}
             <View style={styles.sectionBlock}>
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  fieldErrors.fotoUri && styles.fieldLabelError,
-                ]}
-              >
-                Foto Barang
-              </Text>
+              <SectionFieldLabel
+                icon="camera-outline"
+                label="Foto Barang"
+                error={fieldErrors.fotoUri}
+              />
 
               <View
                 style={[
@@ -847,6 +870,7 @@ export default function ProdukFormScreen() {
             {/* Input Nama Barang */}
             <InputField
               label="Nama Barang"
+              leftIcon="pricetag-outline"
               placeholder="Contoh: Kemeja Flanel Uniqlo"
               value={namaBarang}
               onChangeText={(text) => {
@@ -860,14 +884,11 @@ export default function ProdukFormScreen() {
 
             {/* Pilihan Chip Kategori (Pakaian / Sepatu / Aksesoris) */}
             <View style={styles.sectionBlock}>
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  fieldErrors.kategori && styles.fieldLabelError,
-                ]}
-              >
-                Kategori
-              </Text>
+              <SectionFieldLabel
+                icon="grid-outline"
+                label="Kategori"
+                error={fieldErrors.kategori}
+              />
               <View style={styles.chipWrap}>
                 {PRODUCT_CATEGORIES.map((item) => (
                   <FilterChip
@@ -889,14 +910,11 @@ export default function ProdukFormScreen() {
 
             {/* Pilihan Chip Kondisi Fisik (Seperti Baru / Baik / Layak Pakai) */}
             <View style={styles.sectionBlock}>
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  fieldErrors.kondisi && styles.fieldLabelError,
-                ]}
-              >
-                Kondisi Fisik
-              </Text>
+              <SectionFieldLabel
+                icon="sparkles-outline"
+                label="Kondisi Fisik"
+                error={fieldErrors.kondisi}
+              />
               <View style={styles.chipWrap}>
                 {PRODUCT_CONDITIONS.map((item) => (
                   <FilterChip
@@ -936,6 +954,7 @@ export default function ProdukFormScreen() {
               <View style={styles.numericColLarge}>
                 <InputField
                   label="Harga"
+                  leftIcon="cash-outline"
                   prefixText="Rp"
                   placeholder="85000"
                   value={harga}
@@ -954,6 +973,7 @@ export default function ProdukFormScreen() {
               <View style={styles.numericColSmall}>
                 <InputField
                   label="Stok"
+                  leftIcon="cube-outline"
                   placeholder="1"
                   value={stok}
                   onChangeText={(text) => {
@@ -971,9 +991,10 @@ export default function ProdukFormScreen() {
 
             {/* Input Deskripsi Kondisi Opsional sesuai kolom public.products.deskripsi */}
             <View style={styles.sectionBlock}>
-              <Text style={styles.fieldLabel}>
-                Catatan Kondisi (Opsional)
-              </Text>
+              <SectionFieldLabel
+                icon="document-text-outline"
+                label="Catatan Kondisi (Opsional)"
+              />
               <View
                 style={[
                   styles.textAreaContainer,
@@ -1048,7 +1069,7 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.xs,
   },
   headerTitle: {
-    ...typography.sectionTitle,
+    ...typography.topBarTitle,
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',
@@ -1117,6 +1138,11 @@ const styles = StyleSheet.create({
   fieldLabel: {
     ...typography.label,
     color: colors.textPrimary,
+  },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   fieldLabelError: {
     color: colors.error,

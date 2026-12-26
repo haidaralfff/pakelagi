@@ -223,7 +223,14 @@ export default function RegisterScreen() {
         <View style={styles.mainContent}>
           {/* Bagian pilihan kartu peran akun: Penjual vs Pembeli */}
           <View style={styles.roleSection}>
-            <Text style={styles.sectionLabel}>Anda mendaftar sebagai?</Text>
+            <View style={styles.sectionLabelRow}>
+              <Ionicons
+                name="people-outline"
+                size={16}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.sectionLabel}>Anda mendaftar sebagai?</Text>
+            </View>
             <View style={styles.roleRow}>
               {ROLE_OPTIONS.map((option) => {
                 const isSelected = selectedRole === option.value;
@@ -440,6 +447,7 @@ export default function RegisterScreen() {
                   ? 'Daftar sebagai Penjual'
                   : 'Daftar sebagai Pembeli'
               }
+              leftIcon={isSeller ? 'storefront-outline' : 'bag-handle-outline'}
               onPress={handleRegister}
               loading={submitting}
               fullWidth
@@ -462,6 +470,11 @@ export default function RegisterScreen() {
             ]}
           >
             <Text style={styles.footerLink}>Masuk</Text>
+            <Ionicons
+              name="arrow-forward"
+              size={15}
+              color={colors.primary}
+            />
           </Pressable>
         </View>
       </ScrollView>
@@ -506,8 +519,13 @@ const styles = StyleSheet.create({
   roleSection: {
     gap: spacing.xs,
   },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   sectionLabel: {
-    ...typography.cardTitle,
+    ...typography.label,
     color: colors.textPrimary,
   },
   roleRow: {
@@ -627,7 +645,10 @@ const styles = StyleSheet.create({
   },
   footerLinkButton: {
     minHeight: layout.iconButtonSize,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
   footerLink: {
     ...typography.cardTitle,

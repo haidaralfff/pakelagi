@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fontFamilies, radius, typography } from '@/theme/tokens';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -94,11 +94,11 @@ const styles = StyleSheet.create({
     ...typography.label,
   },
   labelDefault: {
-    fontWeight: '400',
+    fontFamily: fontFamilies.sansMedium,
     color: colors.textSecondary,
   },
   labelSelected: {
-    fontWeight: '600',
+    fontFamily: fontFamilies.sansSemiBold,
     color: colors.onPrimarySoft,
   },
   pressed: {

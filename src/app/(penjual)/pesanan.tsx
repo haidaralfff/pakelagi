@@ -332,6 +332,7 @@ export default function PesananPenjualScreen() {
           <Button
             label="Lihat Semua Pesanan"
             variant="outlined"
+            leftIcon="list-outline"
             onPress={() => setSelectedStatus('Semua')}
             fullWidth
             style={styles.emptyCta}

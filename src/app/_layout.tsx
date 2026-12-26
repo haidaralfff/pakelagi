@@ -1,5 +1,5 @@
 // Layout akar Expo Router untuk aplikasi PakeLagi.
-// Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login (akun login bebas masuk mode penjual maupun pembeli).
+// Menyediakan SafeAreaProvider, AuthProvider, CartProvider, serta navigation guard otomatis berdasarkan status login dan peran tunggal akun.
 
 import {
   Fraunces_600SemiBold,
@@ -38,9 +38,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 const brandLogoSource = require('../../assets/images/brand-logo.png');
 
 // Komponen penjaga rute (navigation guard) yang mengarahkan pengguna otomatis sesuai status auth.
-// Akun yang sudah login boleh membuka grup (penjual) maupun (pembeli) karena satu akun punya dua peran.
+// Setiap akun terkunci pada perannya sendiri (penjual atau pembeli).
 function RootNavigator() {
-  const { loading, isAuthenticated, role, canSell, canBuy } = useAuth();
+  const { loading, isAuthenticated, role } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
@@ -66,7 +66,7 @@ function RootNavigator() {
       return;
     }
 
-    // Pengguna yang sudah login tetapi masih di layar auth: arahkan ke mode aktifnya
+    // Pengguna yang sudah login tetapi masih di layar auth: arahkan ke grup sesuai peran
     if (inAuthGroup) {
       if (role === 'penjual') {
         router.replace('/(penjual)/katalog');
@@ -76,14 +76,13 @@ function RootNavigator() {
       return;
     }
 
-    // Akun login bebas berpindah antara mode penjual dan pembeli;
-    // hanya arahkan ulang bila kemampuan tersebut tidak dimiliki akun.
-    if (inPenjualGroup && !canSell) {
+    // Jika pengguna membuka grup yang bukan perannya, arahkan ke grup yang benar
+    if (inPenjualGroup && role !== 'penjual') {
       router.replace('/(pembeli)/katalog');
       return;
     }
 
-    if (inPembeliGroup && !canBuy) {
+    if (inPembeliGroup && role !== 'pembeli') {
       router.replace('/(penjual)/katalog');
     }
   }, [
@@ -91,8 +90,6 @@ function RootNavigator() {
     loading,
     isAuthenticated,
     role,
-    canSell,
-    canBuy,
     rootSegment,
     router,
   ]);

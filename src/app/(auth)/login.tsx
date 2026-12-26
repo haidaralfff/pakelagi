@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, InputField } from '@/components';
 import { useAuth } from '@/context/AuthContext';
-import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fontFamilies, layout, radius, spacing, typography } from '@/theme/tokens';
 
 // Muat logo brand PakeLagi secara lokal agar langsung tampil tanpa jeda
 const brandLogoSource = require('../../../assets/images/brand-logo.png');
@@ -192,6 +192,7 @@ export default function LoginScreen() {
 
             <Button
               label="Masuk"
+              leftIcon="log-in-outline"
               onPress={handleLogin}
               loading={submitting}
               fullWidth
@@ -202,12 +203,31 @@ export default function LoginScreen() {
           {/* Kotak informasi ringkas 2 peran akun sesuai rancangan A01_Login */}
           <View style={styles.roleInfoCard}>
             <Text style={styles.roleInfoTitle}>Satu aplikasi, dua peran</Text>
-            <Text style={styles.roleInfoText}>
-              Penjual: potret barang langsung dan kelola stok toko dengan mudah.
-            </Text>
-            <Text style={styles.roleInfoText}>
-              Pembeli: pilih barang kurasi sesuai kondisi dan anggaran Anda.
-            </Text>
+            <View style={styles.roleInfoRow}>
+              <View style={styles.roleInfoIcon}>
+                <Ionicons
+                  name="storefront-outline"
+                  size={15}
+                  color={colors.primary}
+                />
+              </View>
+              <Text style={styles.roleInfoText}>
+                Penjual: potret barang langsung dan kelola stok toko dengan
+                mudah.
+              </Text>
+            </View>
+            <View style={styles.roleInfoRow}>
+              <View style={styles.roleInfoIcon}>
+                <Ionicons
+                  name="bag-handle-outline"
+                  size={15}
+                  color={colors.primary}
+                />
+              </View>
+              <Text style={styles.roleInfoText}>
+                Pembeli: pilih barang kurasi sesuai kondisi dan anggaran Anda.
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -225,6 +245,11 @@ export default function LoginScreen() {
             ]}
           >
             <Text style={styles.footerLink}>Daftar sekarang</Text>
+            <Ionicons
+              name="arrow-forward"
+              size={15}
+              color={colors.primary}
+            />
           </Pressable>
         </View>
       </ScrollView>
@@ -293,12 +318,28 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   roleInfoTitle: {
-    ...typography.cardTitle,
+    ...typography.sectionTitle,
     color: colors.textPrimary,
+    marginBottom: spacing.xxs,
+  },
+  roleInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+  },
+  roleInfoIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
   },
   roleInfoText: {
     ...typography.body,
     color: colors.textSecondary,
+    flex: 1,
   },
   footer: {
     flexDirection: 'row',
@@ -313,10 +354,14 @@ const styles = StyleSheet.create({
   },
   footerLinkButton: {
     minHeight: layout.iconButtonSize,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
   footerLink: {
     ...typography.cardTitle,
+    fontFamily: fontFamilies.sansSemiBold,
     color: colors.primary,
   },
   linkPressed: {

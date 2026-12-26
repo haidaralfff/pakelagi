@@ -172,11 +172,9 @@ export default function DetailBarangPembeliScreen() {
   useFocusEffect(
     useCallback(() => {
       setCartFeedback(null);
-      fetchProductDetail({
-        silent: Boolean(product && product.id === productId),
-      });
+      fetchProductDetail({ silent: true });
       refreshCart({ silent: true });
-    }, [fetchProductDetail, product, productId, refreshCart])
+    }, [fetchProductDetail, refreshCart])
   );
 
   // Tarik layar ke bawah untuk memuat ulang stok terbaru barang
@@ -333,6 +331,7 @@ export default function DetailBarangPembeliScreen() {
             <Button
               label="Kembali ke Katalog"
               variant="outlined"
+              leftIcon="arrow-back-outline"
               onPress={() => router.replace('/(pembeli)/katalog')}
               fullWidth
             />
@@ -645,7 +644,7 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.xs,
   },
   headerTitle: {
-    ...typography.sectionTitle,
+    ...typography.topBarTitle,
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',

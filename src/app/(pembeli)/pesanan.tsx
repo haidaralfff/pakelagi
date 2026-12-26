@@ -332,7 +332,7 @@ export default function PesananPembeliScreen() {
         <Button
           label={isFilteredEmpty ? 'Lihat Semua Pesanan' : 'Lihat Katalog'}
           variant="outlined"
-          leftIcon={isFilteredEmpty ? undefined : 'storefront-outline'}
+          leftIcon={isFilteredEmpty ? 'list-outline' : 'storefront-outline'}
           onPress={() => {
             if (isFilteredEmpty) {
               setSelectedStatus('Semua');
@@ -592,6 +592,7 @@ export default function PesananPembeliScreen() {
                 <Button
                   label="Tutup"
                   variant="outlined"
+                  leftIcon="close-outline"
                   onPress={() => setPaymentModalOrder(null)}
                   style={styles.actionButton}
                 />

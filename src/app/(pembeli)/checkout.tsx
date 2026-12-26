@@ -236,6 +236,7 @@ export default function CheckoutPembayaranScreen() {
             <Button
               label="Kembali ke Keranjang"
               variant="outlined"
+              leftIcon="cart-outline"
               onPress={() => router.replace('/(pembeli)/keranjang')}
               fullWidth
             />
@@ -591,7 +592,7 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.xs,
   },
   headerTitle: {
-    ...typography.sectionTitle,
+    ...typography.topBarTitle,
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',

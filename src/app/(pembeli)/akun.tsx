@@ -1,9 +1,8 @@
 // Layar Akun Pembeli (B06_Akun_Pembeli) sesuai rancangan DESIGN.md.
 // Menampilkan badge peran Pembeli, nama lengkap, email, nomor HP opsional,
-// tombol pindah ke Mode Penjual (satu akun dua peran), dan tombol Keluar Akun.
+// dan tombol Keluar Akun.
 
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
@@ -20,20 +19,11 @@ import { useAuth } from '@/context/AuthContext';
 import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
 
 export default function AkunPembeliScreen() {
-  const router = useRouter();
-  const {
-    user,
-    profile,
-    signOut,
-    refreshProfile,
-    switchMode,
-    canSell,
-  } = useAuth();
+  const { user, profile, signOut, refreshProfile } = useAuth();
 
-  // State refresh profil, proses keluar akun, pindah mode, dan pesan error
+  // State refresh profil, proses keluar akun, dan pesan error
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [signingOut, setSigningOut] = useState<boolean>(false);
-  const [switchingMode, setSwitchingMode] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   
 
@@ -44,17 +34,6 @@ export default function AkunPembeliScreen() {
     await refreshProfile();
     setRefreshing(false);
   }, [refreshProfile]);
-
-  // Pindah ke tampilan Penjual pada akun yang sama
-  const handleSwitchToSeller = async () => {
-    if (switchingMode) {
-      return;
-    }
-    setSwitchingMode(true);
-    await switchMode('penjual');
-    setSwitchingMode(false);
-    router.replace('/(penjual)/katalog');
-  };
 
   // Jalankan proses keluar akun dari Supabase Auth
   const executeSignOut = async () => {
@@ -126,11 +105,24 @@ export default function AkunPembeliScreen() {
         {/* Kartu profil utama Pembeli sesuai B06_Akun_Pembeli */}
         <View style={styles.profileCard}>
           <View style={styles.roleBadge}>
+            <Ionicons
+              name="bag-handle-outline"
+              size={13}
+              color={colors.textPrimary}
+            />
             <Text style={styles.roleBadgeText}>Pembeli</Text>
           </View>
 
           <Text style={styles.buyerName}>{displayName}</Text>
-          <Text style={styles.emailText}>{displayEmail}</Text>
+
+          <View style={styles.infoRow}>
+            <Ionicons
+              name="mail-outline"
+              size={16}
+              color={colors.textSecondary}
+            />
+            <Text style={styles.emailText}>{displayEmail}</Text>
+          </View>
 
           {profile?.no_hp ? (
             <View style={styles.phoneRow}>
@@ -154,33 +146,6 @@ export default function AkunPembeliScreen() {
             </View>
           ) : null}
         </View>
-
-        {/* Kartu pindah ke Mode Penjual untuk akun dua peran */}
-        {canSell ? (
-          <View style={styles.modeCard}>
-            <View style={styles.modeHeader}>
-              <Ionicons
-                name="storefront-outline"
-                size={20}
-                color={colors.primary}
-              />
-              <Text style={styles.modeTitle}>Jual Barang di Mode Penjual</Text>
-            </View>
-            <Text style={styles.modeDescription}>
-              Akun ini juga dapat dipakai berjualan barang preloved. Pindah ke
-              Mode Penjual untuk memotret barang, mengatur profil toko, dan
-              menerima pesanan.
-            </Text>
-            <Button
-              label="Mode Penjual"
-              variant="outlined"
-              leftIcon="storefront-outline"
-              onPress={handleSwitchToSeller}
-              loading={switchingMode}
-              fullWidth
-            />
-          </View>
-        ) : null}
 
         {/* Pesan error apabila proses keluar akun gagal */}
         {errorMessage ? (
@@ -229,6 +194,9 @@ const styles = StyleSheet.create({
   },
   roleBadge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.bgSubtle,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
@@ -246,6 +214,13 @@ const styles = StyleSheet.create({
   emailText: {
     ...typography.body,
     color: colors.textSecondary,
+    flex: 1,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
   },
   phoneRow: {
     flexDirection: 'row',
@@ -268,28 +243,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     flex: 1,
     lineHeight: 18,
-  },
-  modeCard: {
-    backgroundColor: colors.bgCard,
-    borderWidth: 1,
-    borderColor: colors.borderDivider,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  modeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  modeTitle: {
-    ...typography.cardTitle,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  modeDescription: {
-    ...typography.body,
-    color: colors.textSecondary,
   },
   errorBanner: {
     flexDirection: 'row',

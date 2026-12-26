@@ -342,6 +342,7 @@ export default function JualKameraScreen() {
               <Button
                 label={isRetakeFromForm ? 'Kembali ke Form' : 'Kembali ke Katalog'}
                 variant="outlined"
+                leftIcon="arrow-back-outline"
                 onPress={handleClose}
                 fullWidth
               />
@@ -657,7 +658,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   topTitle: {
-    ...typography.cardTitle,
+    ...typography.topBarTitle,
     color: colors.onPrimary,
   },
   flashStatusText: {

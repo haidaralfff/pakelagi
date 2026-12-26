@@ -219,7 +219,14 @@ export function PriceFilterModal({
           >
             {/* Preset cepat rentang harga */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Pilihan Cepat Harga</Text>
+              <View style={styles.sectionLabelRow}>
+                <Ionicons
+                  name="flash-outline"
+                  size={14}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.sectionLabel}>Pilihan Cepat Harga</Text>
+              </View>
               <View style={styles.chipsWrap}>
                 {PRICE_PRESETS.map((preset) => (
                   <FilterChip
@@ -234,7 +241,14 @@ export function PriceFilterModal({
 
             {/* Input manual Harga Minimum dan Harga Maksimum */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Rentang Harga (Rp)</Text>
+              <View style={styles.sectionLabelRow}>
+                <Ionicons
+                  name="cash-outline"
+                  size={14}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.sectionLabel}>Rentang Harga (Rp)</Text>
+              </View>
 
               <View style={styles.priceInputsRow}>
                 <InputField
@@ -281,7 +295,14 @@ export function PriceFilterModal({
 
             {/* Pilihan filter kondisi fisik barang preloved */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Kondisi Barang</Text>
+              <View style={styles.sectionLabelRow}>
+                <Ionicons
+                  name="sparkles-outline"
+                  size={14}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.sectionLabel}>Kondisi Barang</Text>
+              </View>
               <View style={styles.chipsWrap}>
                 {CONDITION_FILTERS.map((option) => (
                   <FilterChip
@@ -300,12 +321,14 @@ export function PriceFilterModal({
             <Button
               label="Reset"
               variant="outlined"
+              leftIcon="refresh-outline"
               onPress={handleResetPress}
               style={styles.footerButton}
             />
             <Button
               label="Terapkan Filter"
               variant="primary"
+              leftIcon="funnel-outline"
               onPress={handleApplyPress}
               style={styles.footerButtonPrimary}
             />
@@ -368,6 +391,11 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing.xs,
+  },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   sectionLabel: {
     ...typography.label,

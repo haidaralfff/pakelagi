@@ -1,5 +1,5 @@
 // Context autentikasi PakeLagi yang terhubung ke Supabase Auth dan tabel public.profiles.
-// Mengelola sesi login, profil, kemampuan ganda (penjual & pembeli), mode aktif, serta aksi masuk, daftar, dan keluar.
+// Mengelola sesi login, profil, peran tunggal akun (penjual atau pembeli), serta aksi masuk, daftar, dan keluar.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session, User } from '@supabase/supabase-js';
@@ -27,8 +27,6 @@ export interface UserProfile {
   role: UserRole;
   no_hp: string | null;
   alamat_toko: string | null;
-  can_sell: boolean;
-  can_buy: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -56,19 +54,12 @@ export interface AuthContextValue {
   user: User | null;
   // Data profil dari tabel public.profiles
   profile: UserProfile | null;
-  // Peran efektif yang sedang dibuka (penjual atau pembeli)
+  // Peran akun (penjual atau pembeli), ditetapkan saat pendaftaran dan tidak dapat diganti
   role: UserRole | null;
-  // Mode tampilan aktif yang bisa diganti kapan saja oleh pengguna
-  activeMode: UserRole | null;
-  // Kemampuan akun berdasarkan kolom profiles.can_sell / can_buy
-  canSell: boolean;
-  canBuy: boolean;
   // True selama sesi awal atau profil pengguna sedang dimuat
   loading: boolean;
   // Penanda singkat apakah pengguna sudah login
   isAuthenticated: boolean;
-  // Ganti mode aktif antara penjual dan pembeli
-  switchMode: (mode: UserRole) => Promise<void>;
   // Masuk menggunakan email dan kata sandi
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   // Daftar akun baru beserta metadata role ke Supabase Auth
@@ -110,8 +101,6 @@ function buildFallbackProfile(user: User): UserProfile {
     role: fallbackRole,
     no_hp: rawNoHp || null,
     alamat_toko: rawAlamatToko || null,
-    can_sell: true,
-    can_buy: true,
   };
 }
 
@@ -177,7 +166,7 @@ async function loadUserProfile(user: User): Promise<UserProfile> {
   }
 
   const PROFILE_COLUMNS =
-    'id, nama, email, role, no_hp, alamat_toko, can_sell, can_buy, created_at, updated_at';
+    'id, nama, email, role, no_hp, alamat_toko, created_at, updated_at';
 
   const { data, error } = await supabase
     .from('profiles')
@@ -193,8 +182,6 @@ async function loadUserProfile(user: User): Promise<UserProfile> {
       role: normalizeRole(data.role) ?? 'pembeli',
       no_hp: data.no_hp ?? null,
       alamat_toko: data.alamat_toko ?? null,
-      can_sell: data.can_sell !== false,
-      can_buy: data.can_buy !== false,
       created_at: data.created_at,
       updated_at: data.updated_at,
     };
@@ -213,8 +200,6 @@ async function loadUserProfile(user: User): Promise<UserProfile> {
         role: fallback.role,
         no_hp: fallback.no_hp,
         alamat_toko: fallback.alamat_toko,
-        can_sell: true,
-        can_buy: true,
       },
       { onConflict: 'id' }
     )
@@ -229,8 +214,6 @@ async function loadUserProfile(user: User): Promise<UserProfile> {
       role: normalizeRole(inserted.role) ?? fallback.role,
       no_hp: inserted.no_hp ?? null,
       alamat_toko: inserted.alamat_toko ?? null,
-      can_sell: inserted.can_sell !== false,
-      can_buy: inserted.can_buy !== false,
       created_at: inserted.created_at,
       updated_at: inserted.updated_at,
     };
@@ -244,11 +227,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
-  // Pilihan mode aktif (penjual/pembeli) yang disimpan per pengguna; null = ikuti role awal profil
-  const [modeSelection, setModeSelection] = useState<{
-    userId: string;
-    mode: UserRole;
-  } | null>(null);
 
   // Menyimpan ID permintaan profil terbaru agar respons lama tidak menimpa data terbaru
   const profileRequestIdRef = useRef(0);
@@ -472,7 +450,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileRequestIdRef.current += 1;
       setSession(null);
       setProfile(null);
-      setModeSelection(null);
       setProfileLoading(false);
       return { error: null };
     } catch {
@@ -480,54 +457,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Tentukan kemampuan akun (satu akun bisa memiliki can_sell & can_buy sekaligus)
+  // Peran akun (penjual atau pembeli) mengikuti profil database dan tidak dapat diganti dari aplikasi
   const user = session?.user ?? null;
-  const canSell = profile ? profile.can_sell !== false : true;
-  const canBuy = profile ? profile.can_buy !== false : true;
-
-  // Role awal mengikuti profil database (atau metadata sesi jika profil belum termuat)
-  const roleFromAccount: UserRole | null = user
+  const effectiveRole: UserRole | null = user
     ? profile?.role ?? normalizeRole(user.user_metadata?.role) ?? 'pembeli'
     : null;
-
-  // Mode aktif: pilihan pengguna (jika ada) atau role awal, dengan validasi kemampuan akun
-  const preferredMode: UserRole | null =
-    user && modeSelection && modeSelection.userId === user.id
-      ? modeSelection.mode
-      : roleFromAccount;
-
-  let activeMode: UserRole | null = null;
-  if (user) {
-    if (preferredMode === 'penjual' && canSell) {
-      activeMode = 'penjual';
-    } else if (preferredMode === 'pembeli' && canBuy) {
-      activeMode = 'pembeli';
-    } else if (canSell) {
-      activeMode = 'penjual';
-    } else if (canBuy) {
-      activeMode = 'pembeli';
-    } else {
-      activeMode = preferredMode;
-    }
-  }
-  const effectiveRole = activeMode;
-
-  // Ganti mode tampilan antara penjual dan pembeli tanpa mengubah data role akun
-  const switchMode = useCallback(
-    async (mode: UserRole): Promise<void> => {
-      if (!user) {
-        return;
-      }
-      if (mode === 'penjual' && !canSell) {
-        return;
-      }
-      if (mode === 'pembeli' && !canBuy) {
-        return;
-      }
-      setModeSelection({ userId: user.id, mode });
-    },
-    [user, canSell, canBuy]
-  );
 
   // Loading bernilai true saat sesi awal belum siap atau profil user yang login sedang dimuat
   const isWaitingForProfile = Boolean(user && (!profile || profile.id !== user.id));
@@ -539,12 +473,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       role: effectiveRole,
-      activeMode,
-      canSell,
-      canBuy,
       loading,
       isAuthenticated: Boolean(user),
-      switchMode,
       signIn,
       signUp,
       signOut,
@@ -555,11 +485,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       effectiveRole,
-      activeMode,
-      canSell,
-      canBuy,
       loading,
-      switchMode,
       signIn,
       signUp,
       signOut,

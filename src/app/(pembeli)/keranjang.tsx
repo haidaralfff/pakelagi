@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components';
 import { isCartItemCheckoutEligible, useCart } from '@/context/CartContext';
 import { formatRupiah } from '@/lib/format';
-import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fontFamilies, layout, radius, spacing, typography } from '@/theme/tokens';
 import type { CartItemRecord } from '@/types/buyer';
 
 export default function KeranjangPembeliScreen() {
@@ -510,6 +510,7 @@ export default function KeranjangPembeliScreen() {
           <Button
             label="Checkout"
             variant="primary"
+            leftIcon="card-outline"
             onPress={handleProceedCheckout}
             disabled={selectedItems.length === 0 || mutating}
             style={styles.checkoutButton}
@@ -546,7 +547,7 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.xs,
   },
   headerTitle: {
-    ...typography.sectionTitle,
+    ...typography.topBarTitle,
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'center',
@@ -711,8 +712,8 @@ const styles = StyleSheet.create({
   },
   stockErrorText: {
     ...typography.caption,
+    fontFamily: fontFamilies.sansSemiBold,
     color: colors.error,
-    fontWeight: '600',
   },
   itemControlsRow: {
     flexDirection: 'row',

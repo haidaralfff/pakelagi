@@ -179,6 +179,14 @@ export const typography = {
     fontVariant: ['tabular-nums'],
   } satisfies TextStyle,
 
+  // Judul header layar dengan tombol kembali di tengah (Detail Barang, Keranjang, Checkout, Form Barang)
+  topBarTitle: {
+    fontFamily: fontFamilies.displaySemiBold,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+  } satisfies TextStyle,
+
   // Judul utama layar Auth, header halaman, dan layar konfirmasi (Fraunces Bold)
   screenTitle: {
     fontFamily: fontFamilies.displayBold,

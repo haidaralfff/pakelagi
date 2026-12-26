@@ -1,9 +1,9 @@
 // Layar Akun Penjual (P07_Akun_Penjual) sesuai rancangan DESIGN.md.
 // Menampilkan badge peran Penjual, profil toko yang bisa diubah (nama, no HP, alamat toko),
-// ringkasan jumlah katalog aktif, tombol pindah ke Mode Pembeli, dan tombol Keluar Akun.
+// ringkasan jumlah katalog aktif, dan tombol Keluar Akun.
 
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -22,25 +22,16 @@ import {
   isSupabaseConfigured,
   supabase,
 } from '@/lib/supabase';
-import { colors, layout, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fontFamilies, layout, radius, spacing, typography } from '@/theme/tokens';
 
 export default function AkunPenjualScreen() {
-  const router = useRouter();
-  const {
-    user,
-    profile,
-    signOut,
-    refreshProfile,
-    switchMode,
-    canBuy,
-  } = useAuth();
+  const { user, profile, signOut, refreshProfile } = useAuth();
 
   // State jumlah produk aktif milik penjual, status refresh, dan proses keluar akun
   const [productCount, setProductCount] = useState<number>(0);
   const [loadingCount, setLoadingCount] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [signingOut, setSigningOut] = useState<boolean>(false);
-  const [switchingMode, setSwitchingMode] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // State formulir profil toko (nama, nomor HP, alamat toko)
@@ -188,17 +179,6 @@ export default function AkunPenjualScreen() {
     }
   };
 
-  // Pindah ke tampilan Pembeli pada akun yang sama
-  const handleSwitchToBuyer = async () => {
-    if (switchingMode) {
-      return;
-    }
-    setSwitchingMode(true);
-    await switchMode('pembeli');
-    setSwitchingMode(false);
-    router.replace('/(pembeli)/katalog');
-  };
-
   // Jalankan proses keluar akun Supabase
   const executeSignOut = async () => {
     setErrorMessage(null);
@@ -269,11 +249,24 @@ export default function AkunPenjualScreen() {
         {/* Kartu profil utama Penjual sesuai P07_Akun_Penjual */}
         <View style={styles.profileCard}>
           <View style={styles.roleBadge}>
+            <Ionicons
+              name="storefront-outline"
+              size={13}
+              color={colors.onPrimarySoft}
+            />
             <Text style={styles.roleBadgeText}>Penjual</Text>
           </View>
 
           <Text style={styles.storeName}>{displayName}</Text>
-          <Text style={styles.emailText}>{displayEmail}</Text>
+
+          <View style={styles.infoRow}>
+            <Ionicons
+              name="mail-outline"
+              size={16}
+              color={colors.textSecondary}
+            />
+            <Text style={styles.emailText}>{displayEmail}</Text>
+          </View>
 
           {profile?.no_hp ? (
             <View style={styles.phoneRow}>
@@ -299,7 +292,14 @@ export default function AkunPenjualScreen() {
 
           {/* Ringkasan jumlah produk pada katalog toko */}
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Katalog Aktif</Text>
+            <View style={styles.summaryLabelRow}>
+              <Ionicons
+                name="cube-outline"
+                size={16}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.summaryLabel}>Katalog Aktif</Text>
+            </View>
             <Text style={styles.summaryValue}>
               {loadingCount ? 'Memuat...' : `${productCount} Barang`}
             </Text>
@@ -324,7 +324,14 @@ export default function AkunPenjualScreen() {
 
         {/* Formulir edit profil toko (nama, no HP, alamat toko) */}
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Profil Toko</Text>
+          <View style={styles.sectionTitleRow}>
+            <Ionicons
+              name="storefront-outline"
+              size={17}
+              color={colors.textSecondary}
+            />
+            <Text style={styles.sectionTitle}>Profil Toko</Text>
+          </View>
           <Text style={styles.sectionSubtitle}>
             Data ini tampil di katalog pembeli bersama barang preloved Anda.
           </Text>
@@ -429,32 +436,6 @@ export default function AkunPenjualScreen() {
           />
         </View>
 
-        {/* Kartu pindah ke Mode Pembeli untuk akun dua peran */}
-        {canBuy ? (
-          <View style={styles.modeCard}>
-            <View style={styles.modeHeader}>
-              <Ionicons
-                name="bag-handle-outline"
-                size={20}
-                color={colors.primary}
-              />
-              <Text style={styles.modeTitle}>Belanja di Mode Pembeli</Text>
-            </View>
-            <Text style={styles.modeDescription}>
-              Akun yang sama dapat dipakai berbelanja barang preloved. Pindah ke
-              Mode Pembeli untuk melihat katalog, keranjang, dan pesanan Anda.
-            </Text>
-            <Button
-              label="Mode Pembeli"
-              variant="outlined"
-              leftIcon="bag-handle-outline"
-              onPress={handleSwitchToBuyer}
-              loading={switchingMode}
-              fullWidth
-            />
-          </View>
-        ) : null}
-
         {/* Pesan error apabila gagal keluar akun */}
         {errorMessage ? (
           <View style={styles.errorBanner} accessibilityRole="alert">
@@ -502,6 +483,9 @@ const styles = StyleSheet.create({
   },
   roleBadge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.primarySoft,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
@@ -519,6 +503,13 @@ const styles = StyleSheet.create({
   emailText: {
     ...typography.body,
     color: colors.textSecondary,
+    flex: 1,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
   },
   phoneRow: {
     flexDirection: 'row',
@@ -556,6 +547,11 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textSecondary,
   },
+  summaryLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   summaryValue: {
     ...typography.cardTitle,
     color: colors.textPrimary,
@@ -582,6 +578,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   sectionTitle: {
     ...typography.sectionTitle,
@@ -610,33 +611,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   successText: {
+    fontFamily: fontFamilies.sansSemiBold,
     color: colors.success,
-    fontWeight: '600',
   },
   feedbackErrorText: {
     color: colors.onErrorSoft,
-  },
-  modeCard: {
-    backgroundColor: colors.bgCard,
-    borderWidth: 1,
-    borderColor: colors.borderDivider,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  modeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  modeTitle: {
-    ...typography.cardTitle,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  modeDescription: {
-    ...typography.body,
-    color: colors.textSecondary,
   },
   errorBanner: {
     flexDirection: 'row',

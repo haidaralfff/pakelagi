@@ -46,3 +46,9 @@ example
 # generated native folders
 /ios
 /android
+
+# docs artifacts (presentasi & diagram lokal)
+docs/*.pptx
+docs/arsitektur*.html
+docs/arsitektur*.png
+~$*
